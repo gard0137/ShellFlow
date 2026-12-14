@@ -11,23 +11,15 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace FlowShell {
-    public class OrderRecord {
-        public string Order {get;set;}
-        public string Customer {get;set;}
-        public string Status {get;set;}
-        public string Total {get;set;}
-        public OrderRecord(string id, string customer, string status, string total) {
-            Order = id; Customer = customer; Status = status; Total = total;
-        }
-    }
     partial class Studio {
         Window ui;
-        TextBox code, output, filter;
-        DataGrid grid;
+        TextBox code, output;
+        Workflow document;
+        Stack<string> redo=new Stack<string>();
         List<Step> steps = new List<Step>();
         Stack<string> history = new Stack<string>();
         string savedBody = "", file, baseline = "";
-        bool recording, updating, running, testing;
+        bool updating, running, testing;
         T Get<T>(string name) where T:class { return (T)ui.FindName(name); }
         Button Btn(string name) { return Get<Button>(name); }
         TextBlock Txt(string name) { return Get<TextBlock>(name); }
@@ -61,174 +53,107 @@ namespace FlowShell {
             ui.MinWidth = Math.Min(ui.MinWidth,SystemParameters.WorkArea.Width);
             ui.MaxHeight = SystemParameters.WorkArea.Height;
             ui.MaxWidth = SystemParameters.WorkArea.Width;
-            code = Get<TextBox>("Code"); output = Get<TextBox>("Output"); filter = Get<TextBox>(Workflow.Search);
-            grid = Get<DataGrid>(Workflow.Table);
-            InitOrders(); InitCards();
-            Btn("Record").Click += delegate { ToggleRecording(); };
-            Btn("Undo").Click += delegate { Undo(); };
-            Btn("New").Click += delegate { LoadFile("new"); };
-            Btn("Demo").Click += delegate { LoadFile("sample"); };
-            Btn("Open").Click += delegate { LoadFile("open"); };
-            Btn("Save").Click += delegate { Save(); };
-            Btn("Run").Click += delegate { RunOrStop(); };
-            Btn("Pick").Click += delegate { Pick(); };
-            Btn("CodeTab").Click += delegate { ShowCode(true); };
-            Btn("OutputTab").Click += delegate { ShowCode(false); };
-            Btn("ApplyCode").Click += delegate { Apply(); };
-            code.TextChanged += delegate { if (!updating) Refresh(); };
-            ui.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
-                if (picking) return;
-                if (e.Key == Key.F5) RunOrStop();
-                else if (running || recording || Keyboard.Modifiers != ModifierKeys.Control) return;
-                else if (e.Key == Key.S) Save();
-                else if (e.Key == Key.O) LoadFile("open");
-                else if (e.Key == Key.N) LoadFile("new");
-                else if (e.Key == Key.Enter) Apply();
-                else if (e.Key == Key.Z && !(Keyboard.FocusedElement is TextBox)) Undo();
-                else return;
-                e.Handled = true;
-            };
-            ui.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
-                if (testing) return;
-                if (picking) { EndPick(); e.Cancel = true; return; }
-                if (running) { Error("Stop the running workflow first."); e.Cancel = true; return; }
-                if (recording) ToggleRecording();
-                e.Cancel = !Confirm();
-            };
-            output.Text = "Run a workflow to see its PowerShell output here.";
-            Load(Workflow.Body(Workflow.Sample()), null, "Pending orders.ps1");
-            Status("Ready   /   Run the example to extract pending orders, or choose New to start recording.");
-        }
 
-        readonly OrderRecord[] orders = {
-            new OrderRecord("SO-1042", "Northline Supply", "Pending", "$1,240.00"),
-            new OrderRecord("SO-1043", "Maple & Co.", "Shipped", "$385.50"),
-            new OrderRecord("SO-1044", "Studio Alder", "Pending", "$720.00"),
-            new OrderRecord("SO-1045", "Cedar Works", "Paid", "$2,150.00"),
-            new OrderRecord("SO-1046", "Parkside Goods", "Pending", "$468.75"),
-            new OrderRecord("SO-1047", "Riverbend Ltd.", "Paid", "$994.00")
-        };
-        void InitOrders() {
-            filter.TextChanged += delegate {
-                Txt("Placeholder").Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (recording) {
-                    var last = steps.LastOrDefault();
-                    if (steps.Count > recordStart && last.Kind == "Text" && last.Target == Workflow.Search) {
-                        last.Value = filter.Text;
-                        Render(Workflow.Body(steps));
-                    } else Record(new Step("Text", Workflow.Search, filter.Text));
-                }
+            code=Get<TextBox>("Code"); output=Get<TextBox>("Output");
+            InitCards();
+            Btn("New").Click+=delegate {LoadFile("new");};
+            Btn("Sample").Click+=delegate {LoadFile("sample");};
+            Btn("Open").Click+=delegate {LoadFile("open");};
+            Btn("Save").Click+=delegate {Save();};
+            Btn("Run").Click+=delegate {RunOrStop(Keyboard.Modifiers==ModifierKeys.Shift);};
+            Btn("Undo").Click+=delegate {Undo(false);};
+            Btn("Redo").Click+=delegate {Undo(true);};
+            Btn("ApplyCode").Click+=delegate {Apply();};
+            Btn("Pick").Click+=delegate {StartCapture(false);};
+            Btn("Record").Click+=delegate {StartCapture(true);};
+            Btn("Custom").Click+=delegate {Add("Script",steps.Count);};
+            Btn("Arguments").Click+=delegate {EditInputs();};
+            Txt("ParamInfo").MouseLeftButtonDown+=delegate {if(!running && !picking) EditInputs();};
+            Btn("Clear").Click+=delegate {output.Clear();Txt("Result").Text="";};
+            Btn("CopyOutput").Click+=delegate {CopyText(output.Text);};
+            Btn("CopyCode").Click+=delegate {if(Apply()) CopyText(Workflow.Wrap(Body));};
+            code.TextChanged+=delegate {
+                int lines=code.Text.Count(c=>c=='\n')+1;
+                Txt("Numbers").Text=string.Join("\n",Enumerable.Range(1,lines));
+                if(!updating) Refresh();
             };
-            filter.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { Filter(); e.Handled = true; } };
-            Btn(Workflow.Apply).Click += delegate { Filter(); };
-            Btn(Workflow.Reset).Click += delegate {
-                if (recording) Record(new Step("Click", Workflow.Reset));
-                ResetOrders();
+            code.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate(object sender,ScrollChangedEventArgs e) {
+                Get<ScrollViewer>("NumbersScroll").ScrollToVerticalOffset(e.VerticalOffset);
+            }));
+            ui.PreviewKeyDown+=delegate(object sender, KeyEventArgs e) {
+                if(picking) return;
+                if(e.Key==Key.F5) RunOrStop(Keyboard.Modifiers==ModifierKeys.Shift);
+                else if(running || Keyboard.Modifiers!=ModifierKeys.Control) return;
+                else if(e.Key==Key.S) Save();
+                else if(e.Key==Key.O) LoadFile("open");
+                else if(e.Key==Key.N) LoadFile("new");
+                else if(e.Key==Key.Enter) Apply();
+                else if(e.Key==Key.I) EditInputs();
+                else if(e.Key==Key.F) {Get<TextBox>("Search").Focus();Get<TextBox>("Search").SelectAll();}
+                else if(e.Key==Key.Z && !code.IsKeyboardFocused) Undo(false);
+                else if(e.Key==Key.Y && !code.IsKeyboardFocused) Undo(true);
+                else return;
+                e.Handled=true;
             };
-            grid.PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
-                if (!recording || e.OriginalSource is System.Windows.Controls.Primitives.Thumb) return;
-                Record(new Step("Table", Workflow.Table, "rows"));
-                Status("Table added as $rows. Stop recording to add an output step.");
-                e.Handled = true;
+            ui.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e) {
+                if(testing) return;
+                if(picking) {EndPick();e.Cancel=true;return;}
+                if(running) {Error("Stop the running workflow first.");e.Cancel=true;return;}
+                e.Cancel=!Confirm();
             };
-            ResetOrders();
+            Load("",null,"Untitled.ps1");
+            Status("Ready   /   Choose Example for a runnable workflow, or drag an activity to get started.");
         }
-        void ResetOrders() {
-            bool was = recording;
-            recording = false;
-            filter.Clear();
-            grid.ItemsSource = orders;
-            Txt("NoRows").Visibility = Visibility.Collapsed;
-            recording = was;
-        }
-        void Filter() {
-            if (recording) Record(new Step("Click", Workflow.Apply));
-            var list = orders.Where(o => (o.Order + " " + o.Customer + " " + o.Status).IndexOf(filter.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
-            grid.ItemsSource = list;
-            Txt("NoRows").Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-        int recordStart;
-        void ToggleRecording() {
-            if (!Apply()) return;
-            recording = !recording;
-            if (recording) {
-                recordStart = steps.Count;
-                if (filter.Text.Length > 0) Record(new Step("Text",Workflow.Search,filter.Text));
-                ShowCode(true);
-                filter.Focus(); filter.SelectAll();
-                Status("Recording Order desk only. New actions are appended to the workflow.");
-            } else {
-                if (steps.Count > recordStart && steps.Last().Kind == "Table") Record(new Step("Code", "", "$rows | Format-Table -AutoSize"));
-                Status("Recording stopped. Added " + (steps.Count - recordStart) + " steps.");
-            }
-            Txt("Hint").Text = recording ? "Recording here only. Type a filter, click Filter, then click anywhere in the grid." :
-                "Try Record, type a status, click Filter, then click the table to extract it.";
-            Txt("RecordText").Text = recording ? "Stop recording" : "Record";
-            Btn("Record").Background = Color(recording ? "#FFE9ED" : "White");
-            Get<Border>("GridBox").BorderBrush = Color(recording ? "#ED576B" : "#E1E6EF");
-            grid.Cursor = recording ? Cursors.Cross : Cursors.Arrow;
-            grid.ToolTip = recording ? "Click to extract all matching rows into $rows" : null;
-            Refresh();
-        }
-        void Record(Step s) {
-            if (steps.Count == recordStart) history.Push(baseline);
-            steps.Add(s); Render(Workflow.Body(steps));
-            Get<ScrollViewer>("Scroll").ScrollToEnd();
+        void CopyText(string text) {
+            try {if(!string.IsNullOrEmpty(text)) {Clipboard.SetText(text);Status("Copied to clipboard.");}}
+            catch(Exception ex) {Error(ex.Message);}
         }
         string display;
-        string Body { get { return Workflow.Normalize(code.Text); } }
-        void Load(string source, string path, string name) {
-            var parsed = Workflow.Parse(source);
-            file = path; display = name; savedBody = source;
-            history.Clear(); steps = parsed; Render(source);
-            ShowCode(true);
+        string Body {get {return Workflow.Normalize(code.Text);}}
+        void Load(string source,string path,string name) {
+            var doc=Workflow.Parse(source);
+            history.Clear();redo.Clear();file=path;display=name;savedBody=doc.Original;
+            Render(doc);
+            output.Text="Run with F5 to see output here.";output.Foreground=Color("#A4B5CC");
+            Txt("Result").Text="";
         }
-        void Render(string body) {
-            baseline = body;
-            updating = true;
-            if (Body != body) code.Text = body.Replace("\n", "\r\n");
-            updating = false;
-            DrawSteps();
-            Refresh();
+        void Render(Workflow doc) {
+            document=doc;steps=doc.Steps;baseline=doc.Original;
+            updating=true;
+            if(Body!=baseline) code.Text=baseline.Replace("\n","\r\n");
+            updating=false;
+            var names=doc.Inputs.Select(p=>p.Name.Extent.Text).ToArray();
+            Txt("ParamInfo").Text=names.Length==0?"＋  Define script inputs":string.Join("   ",names);
+            Txt("ParamInfo").ToolTip="Manage parameters (Ctrl+I)";
+            DrawSteps();Refresh();
         }
         void Refresh() {
-            bool pending = Body != baseline;
-            bool editable = !running && !recording && !picking;
-            Txt("Filename").Text = display + (Body == savedBody ? "" : "  *");
-            Txt("Filename").ToolTip = file ?? "Unsaved example or draft";
-            foreach (var name in new[]{"New","Demo","Open","Save","Pick"}) Btn(name).IsEnabled = editable;
-            Btn("Record").IsEnabled = !running && !picking;
-            Btn("Run").IsEnabled = running || (editable && !string.IsNullOrWhiteSpace(code.Text));
-            Btn("Undo").IsEnabled = editable && (history.Count > 0 || pending);
-            Btn("ApplyCode").IsEnabled = editable && pending;
-            Get<System.Windows.Controls.Primitives.UniformGrid>("Palette").IsEnabled = editable;
-            Get<StackPanel>("Steps").IsEnabled = editable && !pending;
-            code.IsReadOnly = !editable;
-            Txt("CodeHint").Text = code.Visibility == Visibility.Visible ?
-                (pending ? "Code changed. Apply code to refresh the cards, or Undo to discard edits." :
-                 "Edit actions here  ·  Ctrl+Enter to apply  ·  Helpers included in saved .ps1") :
-                (running ? "Running in a separate PowerShell process…" : "Output from the last run");
+            bool pending=Body!=baseline, editable=!running && !picking;
+            Txt("Filename").Text=display+(Body==savedBody?"":"  *");Txt("Filename").ToolTip=file??"Unsaved workflow";
+            foreach(var id in new[]{"New","Open","Save","Arguments","Custom","Record","Pick","Sample"}) Btn(id).IsEnabled=editable;
+            Btn("Run").IsEnabled=running || (editable && !string.IsNullOrWhiteSpace(Body));
+            Btn("Undo").IsEnabled=editable && (history.Count>0 || pending);
+            Btn("Redo").IsEnabled=editable && !pending && redo.Count>0;
+            Btn("ApplyCode").IsEnabled=editable && pending;
+            Get<Panel>("Palette").IsEnabled=editable;
+            Get<StackPanel>("Steps").IsEnabled=editable && !pending;
+            code.IsReadOnly=!editable;
+            Txt("CodeHint").Text=pending?"Unsaved code edits   ·   Ctrl+Enter to update workflow":"Ctrl+Enter to apply edits   ·   Shift+F5 for pipeline input";
         }
-        void ShowCode(bool show) {
-            code.Visibility = Btn("ApplyCode").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            output.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-            Btn("CodeTab").Background = Color(show ? "#2D3C59" : "Transparent");
-            Btn("OutputTab").Background = Color(!show ? "#2D3C59" : "Transparent");
-            Btn("CodeTab").Foreground = Color(show ? "White" : "#A9B9D0");
-            Btn("OutputTab").Foreground = Color(!show ? "White" : "#A9B9D0");
-            Refresh();
-        }
-        bool Apply() {
-            if (Body == baseline) return true;
+        bool UpdateSource(string source) {
             try {
-                var parsed = Workflow.Parse(Body);
-                history.Push(baseline); steps = parsed; Render(Body); Status("Applied PowerShell changes.");
-                return true;
-            } catch(Exception ex) { ShowCode(true); Error(ex.Message); return false; }
+                var doc=Workflow.Parse(source);
+                if(doc.Original!=baseline) { history.Push(baseline);redo.Clear(); }
+                Render(doc);Status("Workflow updated.");return true;
+            } catch(Exception ex) {Error(ex.Message);return false;}
         }
-        void Undo() {
-            var s = Body != baseline || history.Count == 0 ? baseline : history.Pop();
-            steps = Workflow.Parse(s); Render(s); ShowCode(true); Status("Undid workflow edit.");
+        bool Apply() {return Body==baseline || UpdateSource(Body);}
+        void Undo(bool forward) {
+            if(Body!=baseline) {Render(document);return;}
+            var from=forward?redo:history;
+            if(from.Count==0) return;
+            (forward?history:redo).Push(baseline);
+            Render(Workflow.Parse(from.Pop()));Status(forward?"Redid edit.":"Undid edit.");
         }
         bool Confirm() {
             if (Body == savedBody) return true;
@@ -246,9 +171,8 @@ namespace FlowShell {
                     Status("Review the PowerShell before running. Only run trusted files.");
                 } else {
                     bool sample = action == "sample";
-                    Load(sample ? Workflow.Body(Workflow.Sample()) : "", null, sample ? "Pending orders.ps1" : "Untitled.ps1");
-                    ResetOrders();
-                    Status(sample ? "Example loaded." : "Empty workflow. Try Record or Pick element.");
+                    Load(sample?Workflow.Sample:"",null,sample?"Names.ps1":"Untitled.ps1");
+                    Status(sample?"Run the example with F5 or edit its parameters using Inputs.":"New workflow.");
                 }
             } catch(Exception ex) { Error(ex.Message); }
         }

@@ -27,35 +27,52 @@ namespace FlowShell {
         Step current;
         Rect hoverBounds;
         class Match { public Step Step; public Rect Rect; }
-        // Inspect only an accessible ancestor with an action we can replay.
-        static Match Inspect(AutomationElement element) {
+
+        Action<Step> onPick;
+        string wanted;
+        static Match Inspect(AutomationElement element,string request=null) {
             var walker=TreeWalker.ControlViewWalker;
-            AutomationElement target=null, top=null;
-            string kind="";
-            for (int i=0;i<32 && element!=null && !element.Equals(AutomationElement.RootElement);i++) {
+            AutomationElement target=null,top=null;
+            string kind="",item="";
+            for(int i=0;i<48 && element!=null && !element.Equals(AutomationElement.RootElement);i++) {
                 var info=element.Current;
-                if (info.IsPassword) return null;
+                if(info.IsPassword) return null;
                 top=element;
                 object pattern;
-                if (element.TryGetCurrentPattern(GridPattern.Pattern,out pattern) && kind!="Text") {
-                    target=element; kind="Table";
-                } else if (target==null && info.ControlType==ControlType.Edit &&
-                           element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern) && !((ValuePattern)pattern).Current.IsReadOnly) {
-                    target=element; kind="Text";
-                } else if (target==null && (element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern) ||
-                           element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern) ||
-                           element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern))) {
-                    target=element; kind="Click";
+                if(info.ControlType==ControlType.ListItem && item.Length==0) item=info.Name;
+                bool list=info.ControlType==ControlType.List || info.ControlType==ControlType.ComboBox || info.ControlType==ControlType.Tab;
+                if((request==null || request=="Table") && element.TryGetCurrentPattern(GridPattern.Pattern,out pattern)) {
+                    target=element;kind="Table";
+                } else if(list && (request==null || request=="Select" || request=="Items" || request=="Selection") && kind!="Table") {
+                    target=element;kind="Select";
+                } else if(kind=="" || kind=="GetText") {
+                    if(info.ControlType==ControlType.Edit && element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)) {
+                        target=element;kind=((ValuePattern)pattern).Current.IsReadOnly?"GetText":"Text";
+                    } else if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern) ||
+                              element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern) ||
+                              element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)) {
+                        target=element;kind="Click";
+                    } else if(target==null && (!string.IsNullOrEmpty(info.AutomationId) || !string.IsNullOrEmpty(info.Name))) {
+                        target=element;kind="GetText";
+                    }
                 }
                 element=walker.GetParent(element);
             }
-            if(target==null || top==null || string.IsNullOrWhiteSpace(top.Current.Name)) return null;
+            if(target==null || top==null || target.Equals(top) || string.IsNullOrWhiteSpace(top.Current.Name)) return null;
             var data=target.Current;
             bool useId=!string.IsNullOrEmpty(data.AutomationId);
             string id=useId?data.AutomationId:data.Name;
-            if (string.IsNullOrWhiteSpace(id) || data.BoundingRectangle.IsEmpty) return null;
-            return new Match { Rect=data.BoundingRectangle, Step=new Step(kind,id,kind=="Table"?"rows":"") {
-                Window=top.Current.Name, Selector=useId?"Id":"Name" } };
+            if(string.IsNullOrWhiteSpace(id) || data.BoundingRectangle.IsEmpty) return null;
+            var step=new Step(request??kind,Step.AsText(top.Current.Name),useId?"Id":"Name",Step.AsText(id));
+            if(step.Kind=="Select") step.Values[3]=Step.AsText(item);
+            return new Match{Rect=data.BoundingRectangle,Step=step};
+        }
+        void StartCapture(bool repeat) {
+            if(!Apply()) return;
+            Pick(delegate(Step selected) {
+                if(selected==null) return;
+                if(Edit(selected,steps.Count,false) && repeat) StartCapture(true);
+            });
         }
         Window Overlay(UIElement content) {
             var w = new Window {WindowStyle=WindowStyle.None, AllowsTransparency=true, Background=Brushes.Transparent,
@@ -66,7 +83,8 @@ namespace FlowShell {
             SetWindowLong(h,-20,GetWindowLong(h,-20)|0x20|0x08000000);
             return w;
         }
-        void Pick() {
+        void Pick(Action<Step> callback,string kind=null) {
+            onPick=callback; wanted=kind;
             if (!Apply()) return;
             host=(HwndSource)PresentationSource.FromVisual(ui);
             if (!RegisterHotKey(host.Handle,110,0x4000,0x77) || !RegisterHotKey(host.Handle,111,0x4000,0x1B)) {
@@ -92,7 +110,7 @@ namespace FlowShell {
             inspecting=true;
             Pixel p; GetCursorPos(out p);
             Match match=null;
-            try { match=await Task.Run(delegate { return Inspect(AutomationElement.FromPoint(new Point(p.X,p.Y))); }); }
+            try { match=await Task.Run(delegate { return Inspect(AutomationElement.FromPoint(new Point(p.X,p.Y)),wanted); }); }
             catch(Exception) { /* controls may disappear during inspection */ }
             finally { inspecting=false; }
             if (!picking || session!=pickSession) return;
@@ -101,7 +119,7 @@ namespace FlowShell {
             if (match==null) {
                 outline.Hide(); description.Text="Point at a supported field, button or table"; return;
             }
-            description.Text=current.Label+"    /    "+current.Target+"    /    "+current.Window;
+            description.Text=current.Label+"    /    "+current.Values[2]+"    /    "+current.Values[0];
             var rect=match.Rect;
             outline.Show();
             SetWindowPos(new WindowInteropHelper(outline).Handle,new IntPtr(-1),(int)rect.X,(int)rect.Y,(int)rect.Width,(int)rect.Height,0x10);
@@ -114,11 +132,12 @@ namespace FlowShell {
                     description.Text="Wait for the outline or try another control."; return IntPtr.Zero;
                 }
                 var chosen=wp.ToInt32()==110 ? current : null;
+                var callback=onPick;
                 EndPick();
                 ui.Dispatcher.BeginInvoke(new Action(delegate {
                     if (ui.WindowState==WindowState.Minimized) ui.WindowState=WindowState.Normal;
                     ui.Activate();
-                    if(chosen!=null) Edit(chosen,steps.Count,false);
+                    callback(chosen);
                 }));
             }
             return IntPtr.Zero;
