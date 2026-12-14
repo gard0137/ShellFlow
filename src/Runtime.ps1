@@ -1,18 +1,12 @@
-#region FlowShell runtime v1
-$ErrorActionPreference = 'Stop'
+#region FlowShell UI Automation v2
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 
 function Find-UiControl {
-    param([string]$Window, [string]$Id, [string]$Name)
+    param([string]$Window, [string]$Id, [string]$Name, [double]$Timeout = 4, [switch]$Optional)
     if (!$Window -or (!$Id -and !$Name)) { throw 'Specify a window title and a control ID or name.' }
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $title = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, $Window)
-    if ($Window -eq 'FlowShell Studio' -and $env:FLOWSHELL_STUDIO_PID) {
-        $owner = [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$env:FLOWSHELL_STUDIO_PID)
-        $title = [System.Windows.Automation.AndCondition]::new($title, $owner)
-    }
     if ($Id) {
         $match = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
@@ -27,10 +21,11 @@ function Find-UiControl {
         if ($windows.Count -eq 1) {
             $controls = $windows[0].FindAll([System.Windows.Automation.TreeScope]::Descendants, $match)
             if ($controls.Count -gt 1) { throw "Multiple matches for '$Id$Name' in '$Window'. Choose a unique ID." }
-            if ($controls.Count -eq 1 -and $controls[0].Current.IsEnabled) { return $controls[0] }
+            if ($controls.Count -eq 1 -and ($Optional -or $controls[0].Current.IsEnabled)) { return $controls[0] }
         }
+        if ($Optional) { return }
         Start-Sleep -Milliseconds 120
-    } while ($timer.Elapsed.TotalSeconds -lt 4)
+    } while ($timer.Elapsed.TotalSeconds -lt $Timeout)
     throw "Could not find an enabled '$Id$Name' in '$Window'. Check that the window is open and the selector is current."
 }
 
@@ -97,5 +92,129 @@ function Read-UiTable {
     }
 }
 
-Invoke-Workflow
+
+function Get-UiText {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name
+    if ($control.Current.IsPassword) { throw 'Password fields are excluded.' }
+    $pattern = $null
+    if ($control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+        return $pattern.Current.Value
+    }
+    if ($control.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
+        return $pattern.DocumentRange.GetText(-1)
+    }
+    return $control.Current.Name
+}
+
+function Get-UiPattern {
+    param($Control, $Pattern, $Description)
+    $instance = $null
+    if (!$Control.TryGetCurrentPattern($Pattern, [ref]$instance)) {
+        throw "The selected element does not support $Description."
+    }
+    return $instance
+}
+
+function Get-UiItems {
+    param([string]$Window, [string]$Id, [string]$Name, [switch]$Elements)
+    $control = Find-UiControl $Window $Id $Name
+    $expand = $null
+    if ($control.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$expand) -and
+        $expand.Current.ExpandCollapseState -eq 'Collapsed') {
+        $expand.Expand()
+        Start-Sleep -Milliseconds 180
+    }
+    $selectable = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty, $true)
+    $children = $control.FindAll([System.Windows.Automation.TreeScope]::Descendants, $selectable)
+    foreach ($item in $children) {
+        if ($Elements) { $item } else { $item.Current.Name }
+    }
+}
+
+function Select-UiItem {
+    param([string]$Window, [string]$Id, [string]$Name, [string]$Item)
+    $options = @(Get-UiItems $Window $Id $Name -Elements | Where-Object { $_.Current.Name -eq $Item })
+    if ($options.Count -ne 1) { throw "Expected one list item named '$Item', found $($options.Count)." }
+    $pattern = Get-UiPattern $options[0] ([System.Windows.Automation.SelectionItemPattern]::Pattern) 'selection'
+    $pattern.Select()
+}
+
+function Get-UiSelection {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name
+    $pattern = Get-UiPattern $control ([System.Windows.Automation.SelectionPattern]::Pattern) 'selection'
+    foreach ($item in $pattern.Current.GetSelection()) { $item.Current.Name }
+}
+
+function Get-UiChecked {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name
+    $pattern = Get-UiPattern $control ([System.Windows.Automation.TogglePattern]::Pattern) 'check state'
+    return $pattern.Current.ToggleState -eq 'On'
+}
+
+function Set-UiChecked {
+    param([string]$Window, [string]$Id, [string]$Name, [bool]$Checked)
+    $control = Find-UiControl $Window $Id $Name
+    $pattern = Get-UiPattern $control ([System.Windows.Automation.TogglePattern]::Pattern) 'toggling'
+    $wanted = if ($Checked) { 'On' } else { 'Off' }
+    for ($i = 0; $i -lt 3; $i++) {
+        if ($pattern.Current.ToggleState -eq $wanted) { return }
+        $pattern.Toggle()
+        Start-Sleep -Milliseconds 75
+    }
+    if ($pattern.Current.ToggleState -ne $wanted) { throw "Could not set check state to $wanted." }
+}
+
+function Set-UiExpansion {
+    param([string]$Window, [string]$Id, [string]$Name, [bool]$Expanded)
+    $control = Find-UiControl $Window $Id $Name
+    $pattern = Get-UiPattern $control ([System.Windows.Automation.ExpandCollapsePattern]::Pattern) 'expanding'
+    if ($Expanded) { $pattern.Expand() } else { $pattern.Collapse() }
+}
+
+function Set-UiFocus {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name
+    $control.SetFocus()
+}
+
+function Show-UiElement {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name
+    $pattern = Get-UiPattern $control ([System.Windows.Automation.ScrollItemPattern]::Pattern) 'scrolling'
+    $pattern.ScrollIntoView()
+}
+
+function Get-UiDetails {
+    param([string]$Window, [string]$Id, [string]$Name)
+    $control = Find-UiControl $Window $Id $Name -Optional
+    if (!$control) { throw 'Element unavailable.' }
+    $info = $control.Current
+    [pscustomobject]@{
+        Name = $info.Name
+        Id = $info.AutomationId
+        Type = $info.ControlType.ProgrammaticName
+        Enabled = $info.IsEnabled
+        Offscreen = $info.IsOffscreen
+        Bounds = $info.BoundingRectangle
+    }
+}
+
+function Test-UiElement {
+    param([string]$Window, [string]$Id, [string]$Name)
+    return $null -ne (Find-UiControl $Window $Id $Name -Optional)
+}
+
+function Wait-UiElement {
+    param([string]$Window, [string]$Id, [string]$Name, [int]$Seconds, [switch]$Gone)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if ((Test-UiElement $Window $Id $Name) -ne [bool]$Gone) { return }
+        Start-Sleep -Milliseconds 150
+    } while ($clock.Elapsed.TotalSeconds -lt $Seconds)
+    throw "Timed out after $Seconds seconds waiting for '$Id$Name' in '$Window'."
+}
 #endregion

@@ -1,0 +1,99 @@
+# Key ^ display name ^ PowerShell template ^ fields (v output, s string or variable, e expression,
+# n integer, f path, b block). !target expands into window title, selector kind and control ID.
+@Desktop UI^E7F4^#5542C6^#EFECFF
+Click^Click^Invoke-UiClick !target
+Text^Set text^Set-UiText !target -Text ~3^sText
+GetText^Get text^$~3 = Get-UiText !target^vStore in=text
+Select^Select list item^Select-UiItem !target -Item ~3^sItem name
+Selection^Get selected items^$~3 = @(Get-UiSelection !target)^vStore in=selected
+Items^List all items^$~3 = @(Get-UiItems !target)^vStore in=items
+Table^Extract table^$~3 = @(Read-UiTable !target)^vStore in=rows
+Focus^Focus element^Set-UiFocus !target
+Check^Check box^Set-UiChecked !target -Checked $true
+Uncheck^Uncheck box^Set-UiChecked !target -Checked $false
+Checked^Get check state^$~3 = Get-UiChecked !target^vStore in=checked
+Expand^Expand element^Set-UiExpansion !target -Expanded $true
+Collapse^Collapse element^Set-UiExpansion !target -Expanded $false
+Exists^Element exists^$~3 = Test-UiElement !target^vStore in=exists
+WaitUi^Wait for element^Wait-UiElement !target -Seconds ~3^nTimeout in seconds=10
+WaitGone^Wait until gone^Wait-UiElement !target -Seconds ~3 -Gone^nTimeout in seconds=10
+Info^Get element details^$~3 = Get-UiDetails !target^vStore in=details
+Scroll^Scroll into view^Show-UiElement !target
+@Inputs & output^E8B5^#006C60^#DCF6F0
+Out^Write output^Write-Output -InputObject ~0^sText or variable=$result
+Set^Set variable^$~0 = ~1^vVariable=result^sText or variable
+Calc^Evaluate expression^$~0 = (~1)^vStore in=result^ePowerShell expression=1 + 1
+Input^Read pipeline input^$~0 = @($input)^vStore in=items
+Message^Write message^Write-Host ~0^sMessage
+Warn^Write warning^Write-Warning -Message ~0^sMessage
+Return^Return value^return ~0^sText or variable=$result
+Clipboard^Get clipboard^$~0 = Get-Clipboard -Raw^vStore in=text
+Copy^Set clipboard^Set-Clipboard -Value ~0^sText or variable=$text
+@Logic & loops^E8AB^#A95A12^#FFF1DD
+Wait^Wait^Start-Sleep -Milliseconds ~0^nMilliseconds=500
+If^If condition^if (~0) {\n~1\n}^eCondition=$result^bThen=    Write-Output $result
+Else^If / else^if (~0) {\n~1\n} else {\n~2\n}^eCondition=$result^bThen=    Write-Output $result^bOtherwise=    Write-Warning 'No result'
+For^For each^foreach ($~0 in ~1) {\n~2\n}^vItem variable=item^eCollection=$items^bLoop body=    Write-Output $item
+Repeat^Repeat^foreach ($~0 in 1..(~1)) {\n~2\n}^vCounter=i^nRepetitions=3^bLoop body=    Write-Output $i
+While^While loop^while (~0) {\n~1\n}^eCondition=$false^bLoop body=    break
+Try^Try / catch^try {\n~0\n} catch {\n~1\n}^bTry=    Write-Output 'Working'^bOn error=    Write-Warning $_.Exception.Message
+Fail^Throw error^throw ~0^sMessage=Workflow failed
+Script^PowerShell code^~0^bPowerShell statements=Write-Output 'Hello'
+@Files & folders^E8B7^#2266AA^#E3F1FE
+Read^Read text file^$~0 = Get-Content -LiteralPath ~1 -Raw -Encoding UTF8^vStore in=text^fFile
+Lines^Read lines^$~0 = @(Get-Content -LiteralPath ~1 -Encoding UTF8)^vStore in=lines^fFile
+Write^Write text file^Set-Content -LiteralPath ~0 -Value ~1 -Encoding UTF8^fFile to overwrite^sText or variable=$text
+Append^Append to file^Add-Content -LiteralPath ~0 -Value ~1 -Encoding UTF8^fFile^sText or variable=$text
+Files^List files^$~0 = @(Get-ChildItem -LiteralPath ~1 -Filter ~2 -File)^vStore in=files^fFolder=.^sPattern=*
+Dirs^List folders^$~0 = @(Get-ChildItem -LiteralPath ~1 -Directory)^vStore in=folders^fFolder=.
+Path^Path exists^$~0 = Test-Path -LiteralPath ~1^vStore in=exists^fPath
+Join^Join path^$~0 = Join-Path -Path ~1 -ChildPath ~2^vStore in=path^fParent folder=$PSScriptRoot^sChild name
+Folder^Create folder^New-Item -ItemType Directory -Path ~0 -ErrorAction Stop | Out-Null^fNew folder
+CopyFile^Copy file^Copy-Item -LiteralPath ~0 -Destination ~1 -ErrorAction Stop^fSource^fDestination
+Move^Move file^Move-Item -LiteralPath ~0 -Destination ~1 -ErrorAction Stop^fSource^fDestination
+Rename^Rename file^Rename-Item -LiteralPath ~0 -NewName ~1 -ErrorAction Stop^fFile^sNew file name
+Hash^Get file hash^$~0 = (Get-FileHash -LiteralPath ~1 -Algorithm SHA256).Hash^vStore in=hash^fFile
+Zip^Create ZIP^Compress-Archive -LiteralPath ~0 -DestinationPath ~1^fSource^fZIP file
+Unzip^Extract ZIP^Expand-Archive -LiteralPath ~0 -DestinationPath ~1^fZIP file^fFolder
+@Data & tables^E80A^#087664^#DEF5EE
+Csv^Import CSV^$~0 = @(Import-Csv -LiteralPath ~1 -Encoding UTF8)^vStore in=rows^fCSV file
+SaveCsv^Export CSV^~0 | Export-Csv -LiteralPath ~1 -NoTypeInformation -Encoding UTF8^eRows=$rows^fCSV file to overwrite
+Json^Parse JSON^$~0 = ConvertFrom-Json -InputObject ~1^vStore in=data^sJSON or variable=$json
+ToJson^Convert to JSON^$~0 = ConvertTo-Json -InputObject ~1 -Depth 10^vStore in=json^eObject=$data
+CsvText^Convert to CSV^$~0 = @(~1 | ConvertTo-Csv -NoTypeInformation)^vStore in=csv^eRows=$rows
+Filter^Filter rows^$~0 = @(~1 | Where-Object { ~2 })^vStore in=filtered^eCollection=$rows^eCondition=$_.Enabled -eq $true
+Sort^Sort by property^$~0 = @(~1 | Sort-Object -Property ~2)^vStore in=sorted^eCollection=$rows^sProperty=Name
+Columns^Select columns^$~0 = @(~1 | Select-Object -Property ~2)^vStore in=selected^eCollection=$rows^eProperty list='Name', 'Value'
+Unique^Sort unique values^$~0 = @(~1 | Sort-Object -Unique)^vStore in=unique^eCollection=$items
+Group^Group by property^$~0 = @(~1 | Group-Object -Property ~2)^vStore in=groups^eCollection=$rows^sProperty=Name
+Count^Count items^$~0 = @(~1).Count^vStore in=count^eCollection=$items
+Sum^Sum column^$~0 = (~1 | Measure-Object -Property ~2 -Sum).Sum^vStore in=total^eCollection=$rows^sProperty=Amount
+First^Take first items^$~0 = @(~1 | Select-Object -First ~2)^vStore in=first^eCollection=$items^nLimit=5
+Map^Transform items^$~0 = @(~1 | ForEach-Object { ~2 })^vStore in=values^eCollection=$items^eExpression for each item=$_.Name
+Format^Display table^~0 | Format-Table -AutoSize^eRows=$rows
+@Text^E8D2^#98417A^#FCE9F6
+Trim^Trim spaces^$~0 = ([string]~1).Trim()^vStore in=clean^sText=$text
+Upper^Uppercase^$~0 = ([string]~1).ToUpperInvariant()^vStore in=upper^sText=$text
+Lower^Lowercase^$~0 = ([string]~1).ToLowerInvariant()^vStore in=lower^sText=$text
+Replace^Replace text^$~0 = ([string]~1).Replace(~2, ~3)^vStore in=result^sText=$text^sFind^sReplacement
+Split^Split text^$~0 = @([string]~1 -split [regex]::Escape(~2))^vStore in=items^sText=$text^sSeparator=,
+Combine^Join text^$~0 = ~1 -join ~2^vStore in=result^eCollection=$items^sSeparator=,
+Match^Regex match^$~0 = [regex]::Match(~1, ~2).Value^vStore in=match^sText=$text^sPattern=\d+
+Contains^Contains text^$~0 = ([string]~1).Contains(~2)^vStore in=found^sText=$text^sSearch for
+Length^Text length^$~0 = ([string]~1).Length^vStore in=length^sText=$text
+@Dates & time^E823^#A55B15^#FFF0DC
+Now^Current date^$~0 = Get-Date^vStore in=now
+Date^Format date^$~0 = Get-Date -Date ~1 -Format ~2^vStore in=stamp^eDate=(Get-Date)^sFormat=yyyy-MM-dd
+Days^Add days^$~0 = ([datetime]~1).AddDays(~2)^vStore in=date^eDate=$now^eDays=1
+Elapsed^Time difference^$~0 = New-TimeSpan -Start ~1 -End ~2^vStore in=elapsed^eStart=$start^eEnd=(Get-Date)
+@Web & system^E774^#345993^#E6EEFC
+Get^REST GET^$~0 = Invoke-RestMethod -Method Get -Uri ~1^vStore in=response^sURL
+Post^POST JSON^$~0 = Invoke-RestMethod -Method Post -Uri ~1 -ContentType 'application/json' -Body ~2^vStore in=response^sURL^sJSON or variable=$json
+Download^Download file^Invoke-WebRequest -UseBasicParsing -Uri ~0 -OutFile ~1^sURL^fDestination file
+Launch^Open app or URL^Start-Process -FilePath ~0^sApp path or URL
+Processes^List processes^$~0 = @(Get-Process)^vStore in=processes
+Services^List services^$~0 = @(Get-Service)^vStore in=services
+Drives^List drives^$~0 = @(Get-PSDrive -PSProvider FileSystem)^vStore in=drives
+Windows^List windows^$~0 = @(Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object Id, MainWindowTitle)^vStore in=windows
+Guid^Generate GUID^$~0 = [guid]::NewGuid().ToString()^vStore in=id
+Random^Random number^$~0 = Get-Random -Minimum ~1 -Maximum ~2^vStore in=number^nMinimum=1^nExclusive maximum=101

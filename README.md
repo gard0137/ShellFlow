@@ -1,64 +1,59 @@
-# FlowShell Studio
+﻿# FlowShell Studio
 
-A native Windows proof of concept for building PowerShell automations by recording, dragging actions, or editing the script. The workflow is one runnable `.ps1` file. The editor and the sample Order desk are in **FlowShell.exe**.
+Build, edit and run PowerShell automations on Windows. The workflow is a single readable `.ps1` file. Use a visual card for common operations, open the command browser for native cmdlets, or write PowerShell directly.
 
-![FlowShell Studio showing the sample workflow and its PowerShell source](Preview.png)
+![FlowShell Studio with activities, workflow, PowerShell and output](Preview.png)
 
-## Run from source
+## Start
 
-On 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8, open PowerShell in the cloned repository and run
-
-```powershell
-.\Build.ps1
-.\FlowShell.exe
-```
-
-The build uses the Windows .NET Framework compiler. Git ignores generated binaries and personal workflow scripts saved at the repository root. Place examples intended for sharing in `examples/` after checking them for private data.
-
-## Try it in a minute
-
-1. Open **FlowShell.exe** and click **Run workflow** (F5). Order desk filters down to three pending orders. The Output pane shows the four columns that PowerShell actually read from the grid.
-2. Click **New** and **Record**. Type `Paid` in Order desk, click **Filter**, click a cell in the grid, then click **Stop recording**. The recorder appends actions. A final table capture adds a display step automatically.
-3. Click **Reset** while recording is off, then **Run workflow**. Expect two paid orders.
-4. Click the first card and change the text to `Shipped`. Or open **PowerShell**, replace `'Paid'` with `'Shipped'`, and press **Ctrl+Enter**. Run again for one order.
-5. Drag a **Wait** action between Filter and Extract table, or drag cards by their handles to reorder. Click a card to edit it. **Undo** rolls back a workflow change.
-6. Choose **Save .ps1**, then **Open** the file again. Use **Load example** to restore the original demo.
-
-The table is captured as an array of PowerShell objects in `$rows`. For example, replace the last line with the following to sort the results and print two columns.
-
-```powershell
-$rows | Sort-Object Customer | Select-Object Customer, Total
-```
-
-For CSV text in the Output pane, use `$rows | ConvertTo-Csv -NoTypeInformation`. To write a file, use `Export-Csv` with your chosen path.
-
-## Pick a real Windows control
-
-Open the target window. Click **Pick element**, switch windows if needed, and hover over an editable field, button, or grid. Wait for the purple outline. Press **F8** to review the detected action and its selector, or **Esc** to cancel. Fill in the value or output variable and click **Add step**. Repeat for each target. Picking describes an action. It does not perform it until you run the workflow. Add a **Script** step to display extracted rows.
-
-Automatic recording is scoped to the built-in Order desk. Desktop picking uses Windows UI Automation and looks up the exact top-level window title and a unique automation ID or accessible name. The target must be open and accessible. Multiple matches fail. If an app changes its title or identifiers, edit the card. Slow apps may need a Wait step. Custom-drawn controls, many web tables and virtualized grids may not expose the needed patterns. There is no OCR or browser extension.
-
-## How the script works
-
-Each save includes the body shown in the PowerShell pane, inside `function Invoke-Workflow`, followed by ordinary helper functions and the call to run it. There is no project database or sidecar. In a Windows PowerShell terminal in this folder, with one copy of FlowShell open as the sample target, run
-
-```powershell
-powershell.exe -NoProfile -File ".\examples\Pending orders.ps1"
-```
-
-For external-only workflows the editor can be closed. The target applications must still be running on the interactive Windows desktop. In the editor, F5 runs a temporary copy in a new Windows PowerShell process. Save first to use the saved script's directory for `$PSScriptRoot`. Output appears when the process finishes. Stop ends the runner and cannot undo actions already performed.
-
-**Review scripts before running.** Custom PowerShell runs with your normal permissions. Entered text is stored in plain text, so keep passwords and secrets out of workflows.
-
-The editor parses the action body with the PowerShell syntax tree. It recognizes literal calls in the generated forms and leaves other statements as PowerShell cards. Comments or advanced script structure can keep the entire body in one code card. When using an external editor, edit inside `Invoke-Workflow` and leave the wrapper and runtime intact for reopening. For unrelated scripts, paste compatible statements into the PowerShell pane.
-
-## Build and test
-
-Designed for 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8. No package downloads are required. Close the editor before rebuilding. From this folder run
+Use 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8. In the portable package, open `build\FlowShell.exe`. To build from the repository, run the following in PowerShell from the repository root. Close any running copy of the current build first.
 
 ```powershell
 .\Build.ps1
-.\Test.ps1
+.\build\FlowShell.exe
 ```
 
-The integration test opens a small temporary target window. It checks card parsing, editing, reordering, undo, script round trips, recorded input, standalone execution, real grid extraction, and external control selection and replay. Test output and WPF previews are written to `.test`. The executable is an unsigned local demo.
+The build uses the Windows .NET Framework compiler and reads parameter metadata from the built-in Windows PowerShell Management and Utility modules. It needs no package downloads. The executable is unsigned.
+
+## First workflow
+
+1. Click **Example** to load the name-cleaning workflow. Press **F5** and enter `Asha, Jo, Asha, Alex` for Names. Leave Separator blank to use its default. The output should contain Alex, Asha and Jo.
+2. Click a workflow card to edit it, or drag an action from the left to insert it. The arrow on a card that assigns a variable inserts a **Write output** step for that variable. Use the other icons to duplicate or remove the step.
+3. Use **Inputs** to add a parameter. Choose the type, optional default, and whether a value is required. FlowShell generates a native `param(...)` block. The run dialog accepts one value per line for arrays. Changes made in this dialog apply only to that run.
+4. Edit the PowerShell pane and press **Ctrl+Enter** to refresh the workflow. Click **Save .ps1** to choose a destination. **Copy** in the PowerShell pane includes any desktop helper functions.
+5. Open the saved script in another editor or call it directly from PowerShell. No FlowShell process is needed to run it.
+
+## Inputs and output
+
+Use **Write output** or an ordinary PowerShell expression to return values. **Write message** prints to the host. **Display table** formats objects for display, so use it as a final presentation step. The Output pane shows the running process's text. Calling a saved script from PowerShell preserves pipeline objects.
+
+```powershell
+.\examples\Names.ps1 -Names 'Zoe|Jo|Zoe' -Separator '|'
+$report = & '.\examples\File report.ps1' -Folder .\src -Filter '*.cs'
+$report | Select-Object Name, Length
+'green', 'blue' | .\examples\Pipeline.ps1 -Prefix Color -Uppercase
+```
+
+Press **Shift+F5** for the pipeline input box. Each line becomes one input string. **Read pipeline input** collects items in a variable. The visual parameter editor supports string, integer, double, switch, date/time and string array types. Edit more advanced declarations and validation attributes directly in the PowerShell pane.
+
+## Activity library
+
+- **Actions** includes 89 activities for desktop controls, variables, logic, files, CSV, JSON, tables, strings, dates, web requests and system tasks. Search by display name or PowerShell command. Use **Ctrl+F** to focus search.
+- **Cmdlets** uses the parameter sets available at build time in Microsoft.PowerShell.Management and Microsoft.PowerShell.Utility. This build detected 190 cmdlets. These overlap with some actions. Select a parameter set before filling in values. Asterisks mark mandatory arguments. Empty optional fields are omitted. Some parameters require particular object types or a specific operating environment.
+- In text fields, type plain text or use a variable such as `$result`. Start with `$$` for a literal dollar sign. Expression fields accept PowerShell directly. Cmdlet fields additionally accept `=expression` and `==` for a literal leading equals sign.
+- **If**, **For each**, **Repeat**, **While** and **Try / catch** have drop zones. Dropping replaces the example body or appends to an existing body, as shown on each zone. Click the card to edit the branch as code. Drag an action onto the general canvas to add a separate step.
+- A script can contain code outside the library. The editor recognizes supported statement forms and keeps other statements as code cards. Advanced named blocks and custom commands may stay in one card. Visual edits can normalize formatting. Keep a backup when editing existing scripts, especially signed ones.
+
+## Desktop automation
+
+Start the target app. Drag **Get text**, **Select list item** or another desktop action onto the workflow, then click **Pick element** in its form. Alternatively use the workflow's picker to suggest an action. Hover over the control, wait for the purple outline and press **F8**. Review the title, identifier, action and result variable. Use **Esc** to cancel. **Record** repeats this guided capture after each confirmed step. It does not log keystrokes or automatically execute the steps.
+
+Desktop actions use Windows UI Automation. They require an interactive desktop, an open window with the specified title and one accessible match by automation ID or name. Select list items by their accessible text. Custom-drawn, virtualized and web controls may lack the required patterns. Password fields are excluded from text capture. The script includes UI helpers only when needed. Original FlowShell v1 files with their original runtime can be imported. Re-pick any steps that targeted the retired sample window.
+
+## Running and testing
+
+**Review code before running it.** Scripts run with your normal permissions. Defaults and literal fields are saved in plain text. Keep credentials and personal data out of shared scripts. A run uses a temporary snapshot in a separate Windows PowerShell process with no profile and no interactive prompts. Saved workflows run in their file directory. Unsaved workflows use the executable directory as the working directory and a temporary script path. **Stop** ends the runner. It cannot reverse earlier actions or stop independently launched apps.
+
+Run `.\Test.ps1` after building. It opens a temporary test window, checks action and command parsing, and executes representative workflows for inputs, pipeline output, loops, data files and UI Automation. It writes diagnostic output and a preview under `.test`. It does not execute every native cmdlet or call a live web service.
+
+The source lives under `src`. Add activity templates to `Activities.txt`, desktop helpers to `Runtime.ps1` and regression checks to `Tests.cs`. Root-level personal scripts, build outputs and test data are ignored by Git. Put reviewed examples under `examples`.

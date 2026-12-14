@@ -8,146 +8,155 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 namespace FlowShell {
-    static class Workflow {
-        public const string Title = "FlowShell Studio";
-        public const string Search = "OrderFilter", Apply = "ApplyFilter", Reset = "ResetFilter", Table = "OrderGrid";
-        const string Start = "#requires -Version 5.1\n# FlowShell workflow v1\nfunction Invoke-Workflow {\n";
+    class Workflow {
+        public const string Title="FlowShell Studio";
+        public static string Normalize(string s) {return s.Replace("\r\n","\n").Replace('\r','\n');}
         public static string Resource(string name) {
-            using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))
-                return Normalize(r.ReadToEnd());
+            using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))
+                return Normalize(reader.ReadToEnd());
         }
-        public static string Normalize(string s) { return s.Replace("\r\n", "\n").Replace('\r','\n'); }
-        static readonly string End = "\n}\n\n" + Resource("Runtime.ps1").TrimEnd() + "\n";
-        public static string Wrap(string body) { return (Start + Normalize(body) + End).Replace("\n", "\r\n"); }
-        public static string Unwrap(string file) {
-            string s = Normalize(file).TrimEnd() + "\n";
-            if (!s.StartsWith(Start, StringComparison.Ordinal) || !s.EndsWith(End, StringComparison.Ordinal) ||
-                s.Length < Start.Length + End.Length)
-                throw new Exception("Open a FlowShell v1 script with its original runtime. For other scripts, paste the actions into the PowerShell pane.");
-            return s.Substring(Start.Length, s.Length - Start.Length - End.Length);
+        public static string Sample {get {return Resource("Names.ps1").TrimEnd();}}
+        static readonly string Runtime=Resource("Runtime.ps1").TrimEnd()+"\n";
+        public string Header="", Original;
+        public List<Step> Steps=new List<Step>();
+        public ParamBlockAst Parameters;
+        public IEnumerable<ParameterAst> Inputs {
+            get {return Parameters==null?Enumerable.Empty<ParameterAst>():Parameters.Parameters.AsEnumerable();}
         }
-        public static List<Step> Sample() {
-            return new List<Step> {
-                new Step("Text", Search, "Pending"), new Step("Click", Apply),
-                new Step("Table", Table, "rows"), new Step("Code", "", "$rows | Format-Table -AutoSize")
-            };
-        }
-        public static string Body(IEnumerable<Step> steps) { return string.Join("\n", steps.Select(s => s.Source)); }
-        public static List<Step> Parse(string body) {
-            body = Normalize(body);
+        public string Compose() {return Header+string.Join("\n",Steps.Select(s=>s.Source));}
+        public static ScriptBlockAst Syntax(string body) {
             Token[] tokens; ParseError[] errors;
-            var tree = Parser.ParseInput(body, out tokens, out errors);
-            if (errors.Length > 0) throw new Exception("Line " + errors[0].Extent.StartLineNumber + "  " + errors[0].Message);
-            bool hasComments = tokens.Any(t => t.Kind == TokenKind.Comment);
-            Parser.ParseInput(Wrap(body), out tokens, out errors);
-            if (errors.Length > 0) throw new Exception(errors[0].Message);
-            var steps = new List<Step>();
-            if (string.IsNullOrWhiteSpace(body)) return steps;
-            // Preserve scripts with named blocks, directives or comments as a single movable block.
-            if (tree.EndBlock == null || !tree.EndBlock.Unnamed || tree.ParamBlock != null ||
-                tree.BeginBlock != null || tree.ProcessBlock != null || tree.DynamicParamBlock != null ||
-                tree.EndBlock.Traps != null || tree.UsingStatements.Count > 0 ||
-                hasComments) return new List<Step>{new Step("Code","",body)};
-            foreach (var stmt in tree.EndBlock.Statements) {
-                string raw = stmt.Extent.Text;
-                var step = Step.FromAst(stmt) ?? new Step("Code", "", raw);
-                step.Original = raw;
-                steps.Add(step);
+            var tree=Parser.ParseInput(body,out tokens,out errors);
+            if(errors.Length>0) throw new Exception("Line "+errors[0].Extent.StartLineNumber+"  "+errors[0].Message);
+            return tree;
+        }
+        public static Workflow Parse(string body) {
+            body=Normalize(body);
+            var tree=Syntax(body);
+            var doc=new Workflow{Original=body,Parameters=tree.ParamBlock};
+            int offset=tree.ParamBlock!=null?tree.ParamBlock.Extent.EndOffset:0;
+            if(offset>0) {
+                doc.Header=body.Substring(0,offset)+"\n\n";
+                if(body.Length>offset && body[offset]==';') offset++;
             }
-            return steps;
+            if(tree.EndBlock==null || !tree.EndBlock.Unnamed || tree.EndBlock.Traps!=null ||
+                tree.BeginBlock!=null || tree.ProcessBlock!=null || tree.DynamicParamBlock!=null || tree.UsingStatements.Count>0) {
+                doc.Steps.Add(new Step("Script",body.Substring(offset)));
+                return doc;
+            }
+            foreach(var statement in tree.EndBlock.Statements) {
+                var span=statement.Extent;
+                string gap=body.Substring(offset,span.StartOffset-offset);
+                if(gap.Trim(' ','\t','\n',';').Length>0) doc.Steps.Add(new Step("Script",gap.Trim('\n')));
+                doc.Steps.Add(Step.Recognize(span.Text));
+                offset=span.EndOffset;
+            }
+            string tail=body.Substring(offset).Trim('\n');
+            if(tail.Trim(' ','\t',';').Length>0) doc.Steps.Add(new Step("Script",tail));
+            return doc;
+        }
+        // Plain scripts stay plain. A desktop script carries its UI Automation functions after param().
+        public static string Wrap(string body) {
+            body=Normalize(body);
+            var tree=Syntax(body);
+            if(Regex.IsMatch(body,@"(?i)\b(?:Set|Get|Read|Invoke|Select|Wait|Show|Test|Find)-Ui[A-Za-z]+\b") &&
+               !body.Contains("#region FlowShell UI Automation")) {
+                int pos=tree.ParamBlock!=null?tree.ParamBlock.Extent.EndOffset:
+                    tree.EndBlock!=null && tree.EndBlock.Statements.Count>0 ? tree.EndBlock.Statements[0].Extent.StartOffset : 0;
+                body=body.Insert(pos,(pos==0?"":"\n")+Runtime);
+                Syntax(body);
+            }
+            return body.Replace("\n","\r\n");
+        }
+        public static string Unwrap(string file) {
+            string body=Normalize(file);
+            const string v1="#requires -Version 5.1\n# FlowShell workflow v1\nfunction Invoke-Workflow {\n";
+            const string end="\n}\n\n#region FlowShell runtime v1";
+            int k=body.LastIndexOf(end,StringComparison.Ordinal);
+            if(body.StartsWith(v1,StringComparison.Ordinal) && k>=v1.Length) {
+                using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                    var digest=Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(body.Substring(k+4).TrimEnd())));
+                    if(digest=="og9+zGKDl5UD9DZLxLhie0RrF92B489OyzEqVtGz59M=")
+                        return body.Substring(v1.Length,k-v1.Length);
+                }
+                throw new Exception("This legacy file has a modified runtime. Copy the actions into a new workflow to preserve your original file.");
+            }
+            int index=body.IndexOf(Runtime,StringComparison.Ordinal);
+            if(index>=0) body=body.Remove(index>0 && body[index-1]=='\n'?index-1:index,Runtime.Length+(index>0 && body[index-1]=='\n'?1:0));
+            return body;
         }
     }
 
     class Step {
-        public string Kind, Window = Workflow.Title, Selector = "Id", Target, Value, Original;
-        public Step(string kind, string target, string value = "") { Kind = kind; Target = target; Value = value; }
-        public Step Copy() { return (Step)MemberwiseClone(); }
-        public bool HasTarget { get { return Kind == "Click" || Kind == "Text" || Kind == "Table"; } }
-        public string Label {
+        public Activity Spec;
+        public string[] Values;
+        public string Kind {get{return Spec.Kind;}}
+        public string Label {get{return Spec.Label;}}
+        public string OutputName {
             get {
-                switch(Kind) {
-                    case "Text": return "Set text";
-                    case "Click": return "Click";
-                    case "Table": return "Extract table";
-                    case "Wait": return "Wait";
-                    default: return "PowerShell";
-                }
+                var m=Regex.Match(Source,@"^\$([A-Za-z_]\w*)\s*=(?!=)");
+                return m.Success?m.Groups[1].Value:null;
             }
         }
         public string Detail {
             get {
-                switch(Kind) {
-                    case "Text": return Target + "  \u2190  '" + Value + "'";
-                    case "Click": return Target + "  \u00b7  " + Window;
-                    case "Table": return Target + "  \u2192  $" + Value;
-                    case "Wait": return Value + " ms";
-                    default: return Value.Trim().Split('\n')[0];
+                if(Spec.Desktop) {
+                    string suffix=Values.Length>3 ? (Spec.Fields[3].Type=='v'?"  →  $":"  ·  ")+Values[3] : "  ·  "+Values[0];
+                    return Values[2]+suffix;
                 }
+                if(OutputName!=null && !Spec.IsCommand && Kind!="Script") {
+                    string args=string.Join("  ·  ",Values.Where((v,i)=>Spec.Fields[i].Type!='v'));
+                    if(args.Length>0) return args+"  →  $"+OutputName;
+                }
+                return Source.Trim().Split('\n')[0];
             }
         }
-        public static string Literal(string s) {
-            return "'" + Regex.Replace(s, "['\u2018\u2019\u201a\u201b]", "$0$0") + "'";
+        public Step(string kind,params string[] values) {
+            Spec=Library.Get(kind);
+            Values=Spec.Fields.Select(f=>f.Default).ToArray();
+            Array.Copy(values,Values,Math.Min(values.Length,Values.Length));
         }
-        public string Source {
-            get {
-                if (Original != null) return Original;
-                string selector = " -Window " + Literal(Window) + " -" + Selector + " " + Literal(Target);
-                switch (Kind) {
-                    case "Text": return "Set-UiText" + selector + " -Text " + Literal(Value);
-                    case "Click": return "Invoke-UiClick" + selector;
-                    case "Table": return "$" + Value + " = @(Read-UiTable" + selector + ")";
-                    case "Wait": return "Start-Sleep -Milliseconds " + Value;
-                    default: return Value;
-                }
+        public Step Copy() {return new Step(Kind,Values);}
+        public static string Literal(string s) {return "'"+Regex.Replace(s,"['\u2018\u2019\u201a\u201b]","$0$0")+"'";}
+        public static string AsText(string s) {return s.StartsWith("$")?"$"+s:s;}
+        string Encode(int n) {
+            string s=Values[n];
+            switch(Spec.Fields[n].Type) {
+                case 's': case 'f':
+                    return Regex.IsMatch(s,@"^\$[A-Za-z_]\w*\z") ? s : Literal(s.StartsWith("$$")?s.Substring(1):s);
+                case 'v': return s.TrimStart('$');
+                default:return s;
             }
         }
+        public string Source {get{return Regex.Replace(Spec.Template,@"~(\d+)",m=>Encode(int.Parse(m.Groups[1].Value)));}}
         public void Validate() {
-            if (HasTarget && (string.IsNullOrWhiteSpace(Window) || string.IsNullOrWhiteSpace(Target)))
-                throw new Exception("Enter both the window title and a selector.");
-            if (Kind == "Table" && !Regex.IsMatch(Value, @"^[a-zA-Z_][a-zA-Z0-9_]*\z"))
-                throw new Exception("Use a variable name such as rows, without the $.");
-            if (Kind == "Wait" && !Regex.IsMatch(Value, @"^[0-9]{1,8}\z"))
-                throw new Exception("Enter a whole number from 0 to 99999999.");
-            if (Kind == "Code" && string.IsNullOrWhiteSpace(Value)) throw new Exception("Enter a PowerShell statement.");
+            for(int i=0;i<Values.Length;i++) {
+                var f=Spec.Fields[i]; string v=Values[i];
+                if(f.Type=='v' && !Regex.IsMatch(v,@"^\$?[A-Za-z_]\w*\z")) throw new Exception("Use a variable name such as result.");
+                if(f.Type=='n' && !Regex.IsMatch(v,@"^(?:[0-9]{1,9}|\$[a-zA-Z_]\w*)\z")) throw new Exception("Use a non-negative whole number or $variable.");
+                if(f.Type=='k' && v!="Id" && v!="Name") throw new Exception("Choose Id or Name.");
+                if(string.IsNullOrWhiteSpace(v) && (f.Type!='s' || (Spec.Desktop && i<3))) throw new Exception("Enter a value for "+f.Label+".");
+            }
+            var tree=Workflow.Syntax(Source);
+            if(Kind!="Script" && (tree.EndBlock==null || tree.EndBlock.Statements.Count!=1)) throw new Exception("Enter a single expression or use a PowerShell code step.");
         }
-        // Only literal calls can be edited with a form. Never evaluate pasted expressions.
-        public static Step FromAst(StatementAst statement) {
-            var assign = statement as AssignmentStatementAst;
-            string variable = "";
-            if (assign != null) {
-                if (assign.Operator != TokenKind.Equals || !Regex.IsMatch(assign.Left.Extent.Text, @"^\$[a-zA-Z_]\w*$")) return null;
-                variable = assign.Left.Extent.Text.Substring(1);
-                var exp = assign.Right as CommandExpressionAst;
-                var array = exp == null ? null : exp.Expression as ArrayExpressionAst;
-                if (array == null || array.SubExpression.Statements.Count != 1) return null;
-                statement = array.SubExpression.Statements[0];
+        public static Step Recognize(string raw) {
+            foreach(var spec in Library.Recognizers) {
+                Match m;
+                try {m=spec.Pattern.Match(raw);} catch(RegexMatchTimeoutException) {break;}
+                if(!m.Success) continue;
+                var step=new Step(spec.Kind);
+                for(int i=0;i<step.Values.Length;i++) {
+                    string value=m.Groups["p"+i].Value;
+                    if("sf".Contains(spec.Fields[i].Type) && value.StartsWith("'"))
+                        value=AsText(value.Substring(1,value.Length-2).Replace("''","'"));
+                    step.Values[i]=value;
+                }
+                if(step.Source==raw) return step;
             }
-            var pipe = statement as PipelineAst;
-            if (pipe == null || pipe.PipelineElements.Count != 1) return null;
-            var cmd = pipe.PipelineElements[0] as CommandAst;
-            if (cmd == null || cmd.Redirections.Count != 0 || cmd.InvocationOperator != TokenKind.Unknown) return null;
-            var parts = cmd.CommandElements;
-            if (parts.Count == 3 && cmd.GetCommandName() == "Start-Sleep" && parts[1].Extent.Text == "-Milliseconds" &&
-                assign == null && Regex.IsMatch(parts[2].Extent.Text, @"^[0-9]{1,8}$"))
-                return new Step("Wait", "", parts[2].Extent.Text);
-            string kind;
-            switch (cmd.GetCommandName()) {
-                case "Set-UiText": kind = "Text"; break;
-                case "Invoke-UiClick": kind = "Click"; break;
-                case "Read-UiTable": kind = "Table"; break;
-                default: return null;
-            }
-            if ((kind == "Table") != (assign != null) || parts.Count != (kind == "Text" ? 7 : 5)) return null;
-            var args = new Dictionary<string,string>();
-            for (int i = 1; i < parts.Count; i += 2) {
-                var param = parts[i] as CommandParameterAst;
-                var value = parts[i+1] as StringConstantExpressionAst;
-                if (param == null || param.Argument != null || value == null || args.ContainsKey(param.ParameterName)) return null;
-                args.Add(param.ParameterName, value.Value);
-            }
-            string key = args.ContainsKey("Id") ? "Id" : "Name";
-            if (!args.ContainsKey(key) || !args.ContainsKey("Window") || (kind == "Text" && !args.ContainsKey("Text"))) return null;
-            return new Step(kind, args[key], kind == "Text" ? args["Text"] : variable) { Selector = key, Window = args["Window"] };
+            string name;
+            if(CmdCall.Decode(raw,out name)!=null) return new Step(name,raw);
+            return new Step("Script",raw);
         }
     }
 }
