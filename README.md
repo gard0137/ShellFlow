@@ -15,6 +15,12 @@ Use 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8. In the po
 
 The build uses the Windows .NET Framework compiler and reads command metadata from locally installed Windows modules under the Windows PowerShell installation directory. It needs no package downloads. The executable is unsigned.
 
+## Try the supply report
+
+Open `examples\SupplyReport.ps1` after building, or use the portable package. Press **F5** and leave the defaults for Chrome, or enter Edge for Engine. The workflow extracts the table in [catalog.html](examples/catalog.html) in a temporary headless browser. [PriceRows.ps1](examples/PriceRows.ps1) calculates line totals with an optional discount (for example, 0.1 means 10%). The workflow saves a uniquely named workbook next to the script. With the defaults the three totals are 75, 38 and 64.
+
+The build creates this standalone example from [SupplyReport.steps.txt](examples/SupplyReport.steps.txt) if the script is missing. Save any edits under a separate name before regenerating the example. Keep both scripts and the HTML file together.
+
 ## First workflow
 
 1. Click **Example** to load the name-cleaning workflow. Press **F5** and enter `Asha, Jo, Asha, Alex` for Names. Leave Separator blank to use its default. The output should contain Alex, Asha and Jo.
@@ -38,11 +44,32 @@ Press **Shift+F5** for the pipeline input box. Each line becomes one input strin
 
 ## Activity library
 
-- **Actions** has 165 cards, including spreadsheet tables, file waits, prompts, window controls, text and date transformations, lists and dictionaries. Use **Ctrl+F** to search across names, PowerShell commands and field labels.
+- **Actions** has 200 cards, including browser automation, reusable workflows, spreadsheet editing, file waits, prompts, window controls, text and date transformations, lists and dictionaries. Use **Ctrl+F** to search across names, PowerShell commands and field labels.
 - **Commands** includes 265 commands on the test machine (234 cmdlets and 31 functions). Use the module filter or search for a parameter such as `DestinationPath`. The catalog includes the management and utility modules plus selected commands from Core, Archive, Diagnostics, Host, PrintManagement, International, ScheduledTasks, Storage, CimCmdlets, PnpDevice and BitsTransfer. Availability depends on installed modules at build and run time. Some commands overlap with the action cards. Choose a parameter set before entering values. Asterisks mark required parameters. Fields offer variables, enum names and validation choices when available. Empty optional parameters are omitted.
 - In text fields, type plain text or use a variable such as `$result`. Start with `$$` for a literal dollar sign. Expression fields accept PowerShell directly. Cmdlet fields additionally accept `=expression` and `==` for a literal leading equals sign.
 - **If**, **If / else**, **For each**, **Repeat**, **While** and **Try / catch** show their child actions as nested cards. Drag into an empty branch or between its cards. Edit, duplicate, reorder, send to output or remove child actions just like top-level actions. Moving the parent carries the whole block. The card count includes children. Try [Branches.ps1](examples/Branches.ps1) for a loop with two branches. The visual editor expands up to 24 levels. More complex PowerShell such as `elseif` chains or typed catches can stay in a code card.
 - A script can contain code outside the library. The editor recognizes supported statement forms and keeps other statements as code cards. Advanced named blocks and custom commands may stay in one card. Visual edits can normalize formatting. Keep a backup when editing existing scripts, especially signed ones.
+
+## Installed modules
+
+Open **Manage modules** to search the modules visible to Windows PowerShell 5.1. Hover over an entry for its path. The list shows the first available version per module name. Select only modules you trust. **Apply selection** imports the selected modules in a separate process, which can run their startup code. Studio caches command metadata and selections under `%LOCALAPPDATA%\FlowShell`. It does not install modules.
+
+Open **Commands** to search by module, cmdlet, function or parameter. Added commands use module-qualified names so different modules can offer the same command. Studio supports conventional verb-noun commands with named parameters and static parameter sets. Use a code card for aliases, dynamic parameters or complex pipelines. The script needs the module installed wherever it runs. After installing or updating modules, click **Refresh**, check the selection and apply again. Deselect modules to remove their extra cards. Existing scripts retain their PowerShell.
+
+## Browser automation
+
+1. Drag **Open browser** into the workflow and enter an HTTP(S) URL or local HTML file. Choose Chrome or Edge and Visible or Headless. Each session launches the installed browser in its own temporary profile. Relative HTML paths start at the saved script directory.
+2. Use **Pick on page** inside a browser action to open a fresh preview of the URL. Shift-click a target, or press Esc to cancel. For **Extract HTML table**, select any cell in the desired table. The preview does not replay earlier steps. Enter a CSS selector manually for pages that require prior interaction.
+3. Use **Wait for web element**, fill, click, select or check fields, then read values, attributes, page titles, text, links or tables. Most actions expect a single match. Table extraction uses the first row for headers. **Extract page links** returns Text and Url properties. Tabs are numbered from one in the browser's most-recent-first target list. **Download from page** clicks a download trigger and copies a single completed file to a new path.
+4. Add **Close browser** when finished. Ordinary workflows also close remaining sessions at script exit. Forcibly stopping the process can leave a browser and temporary profile behind.
+
+Browser cards use the top-level document and DOM events. They do not cross iframe or shadow-root boundaries. Some sites require native input or other handling. The desktop recorder remains separate. Browser automation requires local browser debugging to be allowed. Test against pages you control and avoid entering sensitive data in workflow fields.
+
+## Reusable workflows
+
+Save the parent and drag in **Run workflow**. Browse to a trusted `.ps1` and choose **Map inputs from script**. The mapper reads the parameter declarations without executing the file. Enter text, a variable like `$items`, or an expression like `=1 + 2`. You can edit the generated arguments hashtable directly. Use **Pipeline input** for objects sent through the pipeline and **Store in** for the child's success output.
+
+A relative child path resolves beside its parent. Scripts in the same folder use a relative filename when selected through Browse. Keep children with their parent when sharing. Children run in the same PowerShell process in a new script scope. Errors can propagate to the parent's try/catch. Direct and indirect recursion are rejected and nesting is limited to 32 calls.
 
 ## Desktop automation
 
@@ -63,12 +90,16 @@ Desktop actions use Windows UI Automation. They require an interactive desktop, 
 
 **Read Excel table** uses the first populated row as column headers. Leave the sheet name blank to read the first sheet. You can also list worksheet names and read a single cell such as `B3`. **Create Excel workbook** writes named object properties as columns to a new, single-sheet `.xlsx` file. It refuses to overwrite existing files. No Excel installation is required. These actions read cell values and cached formula results. They do not calculate formulas or reproduce workbook styles. Date-formatted numeric cells can appear as serial numbers. The reader limits individual XML parts to 32 MiB.
 
-**Wait for file** and **Wait for file removal** check presence, not whether a download has finished writing. **Dialogs** supports text and confirmation prompts, messages, folder selection and file selection. These require an interactive desktop. Helpers required by a workflow are embedded on save, so keep those regions intact when editing externally.
+**Excel editing** works on existing `.xlsx` files. Add worksheets, write text or numbers, set or read formulas, write a table at a starting cell, append by matching object properties to unique headers in the first row, find the last stored row or clear a range. Style a range as Header, Bold, Currency, Percent, Date or Normal. Set a column width, freeze top rows or enable a filter. Use A1 addresses and ranges such as `A1:C4`. Formulas use Excel's stored syntax and recalculate when opened in a compatible spreadsheet application. Cached results can be missing or stale until then.
+
+Close the workbook before editing. Each edit replaces the file after updating a temporary copy. Keep backups of important workbooks. Styling replaces the cell style and clearing removes cells including styles. Use simple worksheets without protected ranges or complex tables. Formatting is limited to 100,000 cells per step.
+
+**Wait for file** and **Wait for file removal** check for presence or absence. A file can appear while a download is still in progress. **Dialogs** supports text and confirmation prompts, messages, folder selection and file selection. These require an interactive desktop. Helpers required by a workflow are embedded on save, so keep those regions intact when editing externally.
 
 ## Running and testing
 
 **Review code before running it.** Scripts run with your normal permissions. Defaults and literal fields are saved in plain text. Keep credentials and personal data out of shared scripts. A run uses a temporary snapshot in a separate Windows PowerShell process with no profile and no console prompts. Saved workflows run in their file directory. Unsaved workflows use the executable directory as the working directory and a temporary script path. **Stop** ends the runner. It cannot reverse earlier actions or stop independently launched apps.
 
-Run `.\Test.ps1` after building. It opens a temporary test window, checks action and command parsing, and executes representative workflows for parameters, pipeline output, nested branches, tabular data, dialogs, file waits, recording, replay and UI Automation. It writes diagnostic output and a preview under `.test`. It does not execute every native cmdlet or call a live web service.
+Run `.\Test.ps1` after building. It opens a temporary test window, checks action and command parsing, and exercises a local test module, child scripts, Excel edits, parameters, pipeline output, nested branches, tabular data, dialogs, file waits, recording, replay and UI Automation. Installed Chrome and Edge browsers run the local report headlessly. Browser tests are skipped if neither is available. Diagnostic output and previews go under `.test`. The suite does not execute every native cmdlet or call a live web service.
 
 The source lives under `src`. Add activity templates to `Activities.txt`, desktop helpers to `Runtime.ps1` and regression checks to `Tests.cs`. Pass a `.ps1` file path as the only argument to the executable to open it without running it. Root-level personal scripts, build outputs and test data are ignored by Git. Put reviewed examples under `examples`.

@@ -1,0 +1,17 @@
+param([string]$Engine = 'Chrome', [double]$Discount = 0)
+
+$browser = Start-FlowBrowser -Url 'catalog.html' -Engine $Engine -Mode 'Headless'
+$items = @(Invoke-FlowBrowser -Browser $browser -Action Table -Selector '#supplies')
+Stop-FlowBrowser -Browser $browser
+$rows = Invoke-FlowChild -Path 'PriceRows.ps1' -Arguments @{ Items = $items; Discount = $Discount } -Pipeline ($null)
+$book = Join-Path $PSScriptRoot ('Supplies-' + [guid]::NewGuid().ToString('N').Substring(0,8) + '.xlsx')
+Write-FlowWorkbook -Path $book -Sheet 'Supplies' -Rows $rows
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Format -Address 'A1:C1' -Value 'Header'
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Width -Address 'A' -Value 24
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Freeze -Value 1
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Filter -Address 'A1:C4'
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Write -Address 'A5' -Value 'Total'
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Formula -Address 'C5' -Value 'SUM(C2:C4)'
+Edit-FlowExcel -Path $book -Sheet 'Supplies' -Action Format -Address 'C2:C5' -Value 'Currency'
+Write-Output -InputObject $rows
+Write-Output -InputObject ('Saved ' + [IO.Path]::GetFileName($book) + ' beside this workflow.')

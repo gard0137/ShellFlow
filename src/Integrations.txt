@@ -1,0 +1,38 @@
+@Browser^E774^#2565AB^#E6F1FF
+WebStart^Open browser^$~0 = Start-FlowBrowser -Url ~1 -Engine ~2 -Mode ~3^vBrowser variable=browser^sURL or local HTML path^sBrowser=Chrome^sWindow=Visible
+WebGo^Navigate to page^GoTo-FlowBrowser -Browser $~0 -Url ~1^vBrowser variable=browser^sURL or local HTML path
+WebWait^Wait for web element^Invoke-FlowBrowser -Browser $~0 -Action Wait -Selector ~1 -Timeout ~2^vBrowser variable=browser^sCSS selector^nTimeout in seconds=15
+WebClick^Click web element^Invoke-FlowBrowser -Browser $~0 -Action Click -Selector ~1^vBrowser variable=browser^sCSS selector
+WebFill^Fill web field^Invoke-FlowBrowser -Browser $~0 -Action Fill -Selector ~1 -Value ~2^vBrowser variable=browser^sCSS selector^sText
+WebSelect^Select web option^Invoke-FlowBrowser -Browser $~0 -Action Select -Selector ~1 -Value ~2^vBrowser variable=browser^sCSS selector^sOption text or value
+WebCheck^Check web box^Invoke-FlowBrowser -Browser $~0 -Action Check -Selector ~1^vBrowser variable=browser^sCSS selector
+WebUncheck^Uncheck web box^Invoke-FlowBrowser -Browser $~0 -Action Uncheck -Selector ~1^vBrowser variable=browser^sCSS selector
+WebText^Get web text^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Text -Selector ~2^vStore in=text^vBrowser variable=browser^sCSS selector
+WebValue^Get web field value^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Value -Selector ~2^vStore in=value^vBrowser variable=browser^sCSS selector
+WebAttribute^Get web attribute^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Attribute -Selector ~2 -Value ~3^vStore in=attribute^vBrowser variable=browser^sCSS selector^sAttribute=href
+WebTable^Extract HTML table^$~0 = @(Invoke-FlowBrowser -Browser $~1 -Action Table -Selector ~2)^vStore in=rows^vBrowser variable=browser^sCSS selector=table
+WebTexts^Get all matching texts^$~0 = @(Invoke-FlowBrowser -Browser $~1 -Action Texts -Selector ~2)^vStore in=items^vBrowser variable=browser^sCSS selector
+WebLinks^Extract page links^$~0 = @(Invoke-FlowBrowser -Browser $~1 -Action Links -Selector ~2)^vStore in=links^vBrowser variable=browser^sCSS selector=a[href]
+WebExists^Web element exists^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Exists -Selector ~2^vStore in=exists^vBrowser variable=browser^sCSS selector
+WebTitle^Get page title^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Title^vStore in=title^vBrowser variable=browser
+WebUrl^Get page URL^$~0 = Invoke-FlowBrowser -Browser $~1 -Action Url^vStore in=url^vBrowser variable=browser
+WebTab^Open new tab^GoTo-FlowBrowser -Browser $~0 -Url ~1 -NewTab^vBrowser variable=browser^sURL or local HTML path
+WebSwitch^Switch browser tab^Connect-FlowTab -Browser $~0 -Index ~1^vBrowser variable=browser^nTab position (most recent first)=1
+WebDownload^Download from page^Save-FlowBrowser -Browser $~0 -Selector ~1 -Path ~2 -Timeout ~3^vBrowser variable=browser^sCSS selector^fNew download file^nTimeout in seconds=60
+WebClose^Close browser^Stop-FlowBrowser -Browser $~0^vBrowser variable=browser
+@Excel editing^E80A^#087664^#DEF5EE
+XAdd^Add worksheet^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Add^fWorkbook=$book^sNew sheet name=Summary
+XCell^Write Excel cell^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Write -Address ~2 -Value ~3^fWorkbook=$book^sSheet name (blank for first)^sCell=A1^sText or variable
+XNumeric^Write Excel number^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Number -Address ~2 -Value (~3)^fWorkbook=$book^sSheet name (blank for first)^sCell=B2^eNumber=42
+XFormula^Set Excel formula^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Formula -Address ~2 -Value ~3^fWorkbook=$book^sSheet name (blank for first)^sCell=B4^sFormula=SUM(B2:B3)
+XReadFormula^Read Excel formula^$~0 = Edit-FlowExcel -Path ~1 -Sheet ~2 -Action ReadFormula -Address ~3^vStore in=formula^fWorkbook=$book^sSheet name (blank for first)^sCell=B4
+XAppend^Append Excel rows^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Append -Value (~2)^fWorkbook=$book^sSheet name (blank for first)^eRows to append=$rows
+XRows^Write Excel table^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Table -Address ~2 -Value (~3)^fWorkbook=$book^sSheet name (blank for first)^sStart cell=A1^eRows with column names=$rows
+XLast^Get last Excel row^$~0 = Edit-FlowExcel -Path ~1 -Sheet ~2 -Action LastRow^vStore in=lastRow^fWorkbook=$book^sSheet name (blank for first)
+XClear^Clear Excel range^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Clear -Address ~2^fWorkbook=$book^sSheet name (blank for first)^sRange=A2:B2
+XStyle^Format Excel cells^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Format -Address ~2 -Value ~3^fWorkbook=$book^sSheet name (blank for first)^sRange=A1:D1^sStyle=Header
+XFilter^Add Excel filter^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Filter -Address ~2^fWorkbook=$book^sSheet name (blank for first)^sRange with headers=A1:D20
+XFreeze^Freeze top rows^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Freeze -Value ~2^fWorkbook=$book^sSheet name (blank for first)^nRows to freeze=1
+XWidth^Set Excel column width^Edit-FlowExcel -Path ~0 -Sheet ~1 -Action Width -Address ~2 -Value ~3^fWorkbook=$book^sSheet name (blank for first)^sColumn letter=A^nWidth=22
+@Workflows^E8B7^#6853B8^#F1ECFF
+Child^Run workflow^$~0 = Invoke-FlowChild -Path ~1 -Arguments ~2 -Pipeline (~3)^vStore in=result^fChild script^eArguments=@{}^ePipeline input=$null

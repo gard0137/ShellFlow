@@ -67,7 +67,8 @@ namespace FlowShell {
         public static Activity Get(string kind) {return (kind.Contains("-")?Cmdlets:All).First(a=>a.Kind==kind);}
         static Library() {
             string[] category=null;
-            foreach(string line in Workflow.Resource("Activities.txt").Split('\n')) {
+            var definitions=Workflow.Resource("Integrations.txt")+"\n"+Workflow.Resource("Activities.txt");
+            foreach(string line in definitions.Split('\n')) {
                 if (line.Length==0 || line[0]=='#') continue;
                 if (line.StartsWith("@")) {
                     category=line.Substring(1).Split('^');
@@ -75,9 +76,13 @@ namespace FlowShell {
                 } else All.Add(new Activity(line.Split('^'),category));
             }
             Recognizers=All.Where(a=>!a.Fields.Any(f=>f.Type=='b')).OrderByDescending(a=>a.Template.Length).ToArray();
+            RefreshCommands();
+        }
+        public static void RefreshCommands() {
+            Cmdlets.Clear();
             foreach(string name in CmdCall.Commands.Keys.OrderBy(n=>CmdCall.Modules[n]).ThenBy(n=>n)) {
                 string module=CmdCall.Modules[name].Replace("Microsoft.PowerShell.","");
-                Cmdlets.Add(new Activity(new[]{name,name,"~0","bCommand="+name},new[]{module,"\uE756","#365DA8","#E9F0FF"}));
+                Cmdlets.Add(new Activity(new[]{name,name.Split('\\').Last(),"~0","bCommand="+name},new[]{module,"\uE756","#365DA8","#E9F0FF"}));
             }
         }
     }

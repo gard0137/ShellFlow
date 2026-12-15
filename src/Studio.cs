@@ -36,6 +36,12 @@ namespace FlowShell {
         [STAThread] static int Main(string[] args) {
             bool test = args.Length == 2 && args[0] == "--test";
             try {
+                if(args.Length==1 && args[0]=="--build-example") {
+                    var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\examples\SupplyReport");
+                    if(!File.Exists(path+".ps1")) File.WriteAllText(path+".ps1",Workflow.Wrap(File.ReadAllText(path+".steps.txt").TrimEnd()),new System.Text.UTF8Encoding(true));
+                    return 0;
+                }
+                if(test) ModuleCatalog.DirectoryPath=Path.GetFullPath(Path.Combine(args[1],"modules-cache"));
                 var app = new Application();
                 var editor = new Studio(test);
                 if (test) editor.Test(args[1]);
@@ -46,6 +52,7 @@ namespace FlowShell {
                 }
                 return app.Run(editor.ui);
             } catch(Exception ex) {
+                if(args.Length==1 && args[0]=="--build-example") return 1;
                 if (test) File.WriteAllText(Path.Combine(args[1], "failure.txt"), ex.ToString());
                 else MessageBox.Show(ex.ToString(), "FlowShell");
                 return 1;
@@ -61,6 +68,7 @@ namespace FlowShell {
 
             code=Get<TextBox>("Code"); output=Get<TextBox>("Output");
             InitCards();
+            Btn("ManageModules").Click+=delegate {ManageModules();};
             Btn("New").Click+=delegate {LoadFile("new");};
             Btn("Sample").Click+=delegate {LoadFile("sample");};
             Btn("Open").Click+=delegate {LoadFile("open");};
@@ -140,6 +148,7 @@ namespace FlowShell {
             bool pending=Body!=baseline, editable=!running && !picking && !recording;
             Txt("Filename").Text=display+(Body==savedBody?"":"  *");Txt("Filename").ToolTip=file??"Unsaved workflow";
             foreach(var id in new[]{"New","Open","Save","Arguments","Custom","Record","Pick","Sample"}) Btn(id).IsEnabled=editable;
+            Btn("ManageModules").IsEnabled=editable;
             Btn("Run").IsEnabled=running || (editable && !string.IsNullOrWhiteSpace(Body));
             Btn("Undo").IsEnabled=editable && (history.Count>0 || pending);
             Btn("Redo").IsEnabled=editable && !pending && redo.Count>0;

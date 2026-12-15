@@ -7,3 +7,5 @@
 !/Build.ps1
 !/Test.ps1
 /build/
+/examples/SupplyReport.ps1
+/examples/Supplies-*.xlsx

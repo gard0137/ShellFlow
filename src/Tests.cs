@@ -136,6 +136,7 @@ namespace FlowShell {
                     Check(await Run(new Arguments()) && output.Text.Trim().Replace("\r","")=="first\nlater\n2\nlater\n3","Branch results: "+output.Text);
                     Capture(Path.Combine(dir,"branches.png"));
                     log("Nested visual blocks, moving between branches and reopening passed");
+                    await TestIntegrations(dir,log);
                     string title=Environment.GetEnvironmentVariable("FLOWSHELL_TEST_TARGET");
                     if(!string.IsNullOrEmpty(title)) {
                         var targets=await Task.Run(delegate {

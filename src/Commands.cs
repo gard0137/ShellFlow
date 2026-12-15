@@ -29,10 +29,23 @@ namespace FlowShell {
         public static Dictionary<string,List<CmdSet>> Commands=new Dictionary<string,List<CmdSet>>();
         public static Dictionary<string,string> Modules=new Dictionary<string,string>();
         public static Dictionary<string,string> Kinds=new Dictionary<string,string>();
-        static CmdCall() {
-            foreach(var line in Workflow.Resource("Commands.txt").Split('\n')) {
+        static CmdCall() { Reload(ModuleCatalog.Cache); }
+        public static void Reload(string extra) {
+            Commands.Clear();Modules.Clear();Kinds.Clear();
+            Read(Workflow.Resource("Commands.txt"),false);
+            Read(extra,true);
+        }
+        static void Read(string text,bool dynamicModule) {
+            foreach(var line in Workflow.Normalize(text).Split('\n')) {
                 if(line.Length==0) continue;
                 var parts=line.Split('|');
+                if(parts.Length!=5 || !Regex.IsMatch(parts[0],@"^[a-zA-Z][a-zA-Z0-9]*-[a-zA-Z][a-zA-Z0-9]*$") ||
+                   !Regex.IsMatch(parts[3],@"^[a-zA-Z0-9_.-]+$")) continue;
+                if(dynamicModule) {
+                    if(Modules.ContainsKey(parts[0]) && Modules[parts[0]]==parts[3]) continue;
+                    parts[0]=parts[3]+"\\"+parts[0];
+                }
+                if(parts[2].Length>0 && parts[2].Split(',').Any(f=>f.Split(':').Length!=4 || !Regex.IsMatch(f,@"^[a-zA-Z_]\w*:"))) continue;
                 Modules[parts[0]]=parts[3];
                 Kinds[parts[0]]=parts[4];
                 if(!Commands.ContainsKey(parts[0])) Commands.Add(parts[0],new List<CmdSet>());
@@ -55,7 +68,7 @@ namespace FlowShell {
         }
         public static CmdCall Decode(string raw,out string name) {
             name=null;
-            if(!Regex.IsMatch(raw,@"^(?:\$[A-Za-z_]\w* = )?[A-Za-z]+-[A-Za-z]")) return null;
+            if(!Regex.IsMatch(raw,@"^(?:\$[A-Za-z_]\w* = )?(?:[a-zA-Z0-9_.-]+\\)?[A-Za-z][a-zA-Z0-9]*-[A-Za-z]")) return null;
             var tree=Workflow.Syntax(raw);
             if(tree.EndBlock==null || tree.EndBlock.Statements.Count!=1) return null;
             StatementAst st=tree.EndBlock.Statements[0];
@@ -96,7 +109,7 @@ namespace FlowShell {
         bool EditCommand(Step step,int position,bool replace,Action<Step> insert) {
             string command=step.Kind,unused;
             var call=CmdCall.Decode(step.Source,out unused)??new CmdCall{Set=CmdCall.Commands[command][0]};
-            var form=new Form(this,command,replace?"Update command":"Add command",640);
+            var form=new Form(this,step.Label,replace?"Update command":"Add command",640);
             form.Note("Leave optional parameters blank. Enter text, $variable or =expression. Use $$ or == for a literal prefix. Review the command before running.");
             form.Caption(CmdCall.Modules[command]+"   /   "+CmdCall.Kinds[command]+"   /   Parameter set");
             var combo=Choices(CmdCall.Commands[command].Select(s=>s.Name),call.Set.Name);
