@@ -18,7 +18,7 @@ namespace FlowShell {
             t.FontFamily = new FontFamily("Segoe MDL2 Assets"); t.HorizontalAlignment = HorizontalAlignment.Center;
             return t;
         }
-        class DragItem { public int Index; public string Kind; }
+        class DragItem { public int Index; public string Kind; public Branch From; }
         void EnableDrag(FrameworkElement el, DragItem payload, Action click) {
             Point down = new Point();
             el.Cursor = Cursors.Hand;
@@ -29,7 +29,7 @@ namespace FlowShell {
                 if (!el.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(ui)-down).Length < 6) return;
                 el.ReleaseMouseCapture();
                 try { DragDrop.DoDragDrop(el, new DataObject(typeof(DragItem),payload),DragDropEffects.Move); }
-                finally { SetHighlight(null);HighlightDrop(-1); }
+                finally { Highlight(null,-1); }
             };
             el.PreviewMouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) {
                 if (!el.IsMouseCaptured) return;
@@ -46,8 +46,9 @@ namespace FlowShell {
             Btn("ClearSearch").Visibility=search==""?Visibility.Collapsed:Visibility.Visible;
             var available=(cmdletMode?Library.Cmdlets:Library.All).AsEnumerable();
             if(search.Length>0 && !cmdletMode && group.SelectedIndex==0) available=available.Concat(Library.Cmdlets);
-            var matches=available.Where(a=>(cmdletMode || group.SelectedIndex<=0 || a.Group==(string)group.SelectedItem) &&
-                (a.Label+" "+a.Group+" "+a.Template).IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+            var terms=search.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
+            var matches=available.Where(a=>(group.SelectedIndex<=0 || a.Group==(string)group.SelectedItem) &&
+                terms.All(t=>a.SearchText.IndexOf(t,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
             Txt("Total").Text=matches.Count.ToString();
             string prev="";
             foreach(var style in matches) {
@@ -60,7 +61,8 @@ namespace FlowShell {
                 stack.Children.Add(new Border{Width=27,Height=27,Background=Color(style.Fill),CornerRadius=new CornerRadius(6),Child=Icon(style)});
                 var title=Label(style.Label,13,"#354563",true); title.Margin=new Thickness(9,0,0,0);stack.Children.Add(title);
                 var tile=new Border{Child=stack,Padding=new Thickness(4),CornerRadius=new CornerRadius(6),Background=Brushes.Transparent,
-                    ToolTip=style.Label+"\n"+new Step(style.Kind).Source,Focusable=true};
+                    ToolTip=style.IsCommand?style.Label+"\n"+CmdCall.Modules[style.Kind]+" · "+CmdCall.Kinds[style.Kind]:
+                        style.Label+"\n"+new Step(style.Kind).Source,Focusable=true};
                 tile.MouseEnter+=delegate {tile.Background=Color(style.Fill);};
                 tile.MouseLeave+=delegate {tile.Background=Brushes.Transparent;};
                 tile.KeyDown+=delegate(object sender, KeyEventArgs e) {if(e.Key==Key.Enter) Add(style.Kind,steps.Count);};
@@ -75,42 +77,122 @@ namespace FlowShell {
             cmdletMode=commands;
             Btn("ActivitiesTab").Background=Color(commands?"White":"#EDEAFF");
             Btn("CommandsTab").Background=Color(commands?"#EDEAFF":"White");
-            Get<ComboBox>("Category").Visibility=commands?Visibility.Collapsed:Visibility.Visible;
+            var combo=Get<ComboBox>("Category");
+            combo.ItemsSource=new[]{commands?"All modules":"All categories"}.Concat(
+                (commands?Library.Cmdlets:Library.All).Select(a=>a.Group).Distinct().OrderBy(g=>g));
+            combo.SelectedIndex=0;
+            Txt("SearchHint").Text=commands?"Find command":"Find activity";
             Get<TextBox>("Search").Clear();ListActivities();
         }
+
+        // Every branch is a separate drop target with its own ordered cards.
+        // Only touched branches are serialized back up to the workflow.
         class Branch {
-            public int Position,Field;
+            public Branch Parent;
+            public Step Owner;
+            public int Field,Depth;
+            public List<Step> Items;
+            public StackPanel Panel;
             public Border Zone;
+            public int RootIndex(int index) {
+                return Parent==null?index:Parent.RootIndex(Parent.Items.IndexOf(Owner));
+            }
+            public bool ContainsAncestor(Step moving) {
+                for(var lane=this;lane!=null;lane=lane.Parent) if(lane.Owner==moving) return true;
+                return false;
+            }
+            public void Sync() {
+                if(Parent==null) return;
+                Owner.Values[Field]=BlockText(string.Join("\n",Items.Select(s=>s.Source)),true);
+                Owner.Original=null;
+                Parent.Sync();
+            }
         }
-        Branch highlighted;
+        static string BlockText(string text,bool indent) {
+            if(string.IsNullOrEmpty(text)) return "";
+            // Indent code without changing text inside multi-line strings or here-strings.
+            System.Management.Automation.Language.Token[] tokens;
+            System.Management.Automation.Language.ParseError[] errors;
+            System.Management.Automation.Language.Parser.ParseInput(text,out tokens,out errors);
+            var literalLines=new HashSet<int>();
+            foreach(var token in tokens) {
+                if(token.Extent.StartLineNumber==token.Extent.EndLineNumber || token.Kind==System.Management.Automation.Language.TokenKind.NewLine) continue;
+                for(int line=token.Extent.StartLineNumber+1;line<=token.Extent.EndLineNumber;line++) literalLines.Add(line);
+            }
+            return string.Join("\n",text.Split('\n').Select((line,i)=>literalLines.Contains(i+1) || line.Length==0 ? line :
+                indent?"    "+line:line.StartsWith("    ")?line.Substring(4):line));
+        }
+        Branch root,highlighted;
+        readonly List<Branch> lanes=new List<Branch>();
         Branch DropBranch(DragEventArgs e) {
             var el=e.OriginalSource as DependencyObject;
             while(el is Visual) {
-                var border=el as Border;
-                if(border!=null && border.Tag is Branch) return (Branch)border.Tag;
+                var control=el as FrameworkElement;
+                if(control!=null && control.Tag is Branch) return (Branch)control.Tag;
                 el=VisualTreeHelper.GetParent(el);
             }
-            return null;
+            return root;
         }
-        void SetHighlight(Branch branch) {
-            if(highlighted==branch) return;
-            if(highlighted!=null) highlighted.Zone.Background=Color("#F3F1FE");
-            highlighted=branch;
-            if(branch!=null) branch.Zone.Background=Color("#DBD5FF");
+        static int InsertAt(Branch lane,DragEventArgs e) {
+            int index=0;
+            foreach(FrameworkElement child in lane.Panel.Children) {
+                if(e.GetPosition(child).Y<child.ActualHeight/2) break;
+                index++;
+            }
+            return index;
         }
-        void InsertNested(Branch branch,Step value,int from) {
-            if(from==branch.Position) return;
+        void Highlight(Branch lane,int index) {
+            if(highlighted!=null) {
+                if(highlighted.Zone!=null) highlighted.Zone.Background=Color("#F4F3FD");
+                foreach(Border child in highlighted.Panel.Children) {
+                    child.BorderThickness=new Thickness(0);child.Padding=new Thickness(0,4,0,4);
+                }
+            }
+            highlighted=lane;
+            if(lane==null) return;
+            if(lane.Zone!=null) lane.Zone.Background=Color("#E5E0FF");
+            int n=lane.Items.Count;
+            if(n==0) return;
+            var row=(Border)lane.Panel.Children[Math.Min(index,n-1)];
+            row.BorderThickness=new Thickness(0,index<n?2:0,0,index==n?2:0);
+            row.Padding=new Thickness(0,index<n?2:4,0,index==n?2:4);
+        }
+        void InsertIn(Branch lane,int pos,Step value) {
+            Change(delegate {lane.Items.Insert(pos,value);lane.Sync();});
+        }
+        void MoveCard(Branch from,int index,Branch to,int pos) {
+            var step=from.Items[index];
+            if(to.ContainsAncestor(step)) {Status("A step cannot contain itself.",true);return;}
+            if(from==to && pos>index) pos--;
+            if(from==to && index==pos) return;
             Change(delegate {
-                var parent=steps[branch.Position];
-                string nested="    "+value.Source.Replace("\n","\n    ");
-                string existing=parent.Values[branch.Field];
-                parent.Values[branch.Field]=existing==parent.Spec.Fields[branch.Field].Default ? nested : existing.TrimEnd()+"\n"+nested;
-                if(from>=0) steps.RemoveAt(from);
+                from.Items.RemoveAt(index);to.Items.Insert(pos,step);
+                from.Sync();to.Sync();
             });
+        }
+        IEnumerable<string> localVariables=Enumerable.Empty<string>();
+        void EditAt(Branch lane,int pos,Step step,bool replace) {
+            int index=pos;
+            Action<Step> finishEdit=delegate(Step edited) {
+                Change(delegate {
+                    if(replace) lane.Items[index]=edited;
+                    else lane.Items.Insert(index,edited);
+                    lane.Sync();
+                });
+            };
+            var locals=new List<string>();
+            for(var part=lane;part.Parent!=null;part=part.Parent) {
+                if(part.Owner.Kind=="For" || part.Owner.Kind=="Repeat") locals.Add("$"+part.Owner.Values[0]);
+                locals.AddRange(part.Items.Take(pos).Where(v=>v.OutputName!=null).Select(v=>"$"+v.OutputName));
+                pos=part.Parent.Items.IndexOf(part.Owner);
+            }
+            localVariables=locals;
+            try {Edit(step,pos,replace,finishEdit);}
+            finally {localVariables=Enumerable.Empty<string>();}
         }
         void InitCards() {
             Btn("ActivitiesTab").Content="Actions";
-            Btn("CommandsTab").Content="Cmdlets";
+            Btn("CommandsTab").Content="Commands";
             Btn("ActivitiesTab").Click+=delegate {SetLibrary(false);};
             Btn("CommandsTab").Click+=delegate {SetLibrary(true);};
             var combo=Get<ComboBox>("Category");
@@ -127,50 +209,38 @@ namespace FlowShell {
                 double y = e.GetPosition(area).Y;
                 if (y < 24) area.LineUp();
                 if (y > area.ActualHeight-24) area.LineDown();
-                var branch=DropBranch(e);SetHighlight(branch);
-                HighlightDrop(branch==null?InsertAt(e):-1);
-                e.Effects=DragDropEffects.Move; e.Handled=true;
+                var lane=DropBranch(e);
+                Highlight(lane,InsertAt(lane,e));
+                e.Effects=DragDropEffects.Move;e.Handled=true;
             };
-            area.PreviewDrop += delegate(object sender,DragEventArgs e) {
-                var drag = e.Data.GetData(typeof(DragItem)) as DragItem;
-                if (drag == null) return;
-                int pos=InsertAt(e);var branch=DropBranch(e);
-                HighlightDrop(-1);e.Handled=true;
+            area.PreviewDrop+=delegate(object sender,DragEventArgs e) {
+                var drag=e.Data.GetData(typeof(DragItem)) as DragItem;
+                if(drag==null) return;
+                var lane=DropBranch(e);int pos=InsertAt(lane,e);
+                Highlight(null,-1);e.Handled=true;
                 ui.Dispatcher.BeginInvoke(new Action(delegate {
-                    if(branch!=null) {
-                        if(drag.Index>=0) InsertNested(branch,steps[drag.Index],drag.Index);
-                        else Edit(new Step(drag.Kind),branch.Position,false,v=>InsertNested(branch,v,-1));
-                    } else if(drag.Index<0) Add(drag.Kind,pos);
-                    else Move(drag.Index,pos);
+                    if(drag.Index>=0) MoveCard(drag.From,drag.Index,lane,pos);
+                    else if(lane==root) Add(drag.Kind,pos);
+                    else EditAt(lane,pos,new Step(drag.Kind),false);
                 }));
             };
         }
-        int InsertAt(DragEventArgs e) {
-            var list = Get<StackPanel>("Steps");
-            int index=0;
-            foreach(FrameworkElement child in list.Children) {
-                if (e.GetPosition(child).Y < child.ActualHeight/2) break;
-                index++;
-            }
-            return index;
-        }
-        void HighlightDrop(int index) {
-            // The insertion line sits between workflow cards.
-            var list=Get<StackPanel>("Steps");
-            for(int i=0;i<list.Children.Count;i++) {
-                var line=(Border)list.Children[i];
-                line.BorderBrush=Color("#6A55E8");
-                line.BorderThickness=new Thickness(0,index==i?2:0,0,index==list.Children.Count && i==index-1?2:0);
-                line.Padding=new Thickness(0,index==i?3:5,0,index==list.Children.Count && i==index-1?3:5);
-            }
-        }
         void DrawSteps() {
-            var list=Get<StackPanel>("Steps"); list.Children.Clear();
-            Txt("Count").Text=steps.Count.ToString();
+            lanes.Clear();highlighted=null;
+            var list=Get<StackPanel>("Steps");list.Children.Clear();
+            root=new Branch{Panel=list,Items=steps};
+            DrawLane(root);
+            list.MinWidth=296+lanes.Max(l=>l.Depth)*31;
+            Txt("Count").Text=lanes.Sum(l=>l.Items.Count).ToString();
             Get<StackPanel>("Empty").Visibility=steps.Count==0?Visibility.Visible:Visibility.Collapsed;
-            for (int i=0; i<steps.Count; i++) {
-                int n=i; var s=steps[i]; var style=s.Spec;
+        }
+        void DrawLane(Branch lane) {
+            lanes.Add(lane);lane.Panel.Tag=lane;
+            bool nested=lane.Parent!=null;
+            for(int i=0;i<lane.Items.Count;i++) {
+                int n=i;var s=lane.Items[i];var style=s.Spec;
                 var row=new DockPanel();
+                if(!nested) {
                 var rail = new Grid { Width=32, Margin=new Thickness(0,0,9,0) };
                 rail.Children.Add(new Border { Background=Color("#DCE2EE"),Width=2,
                     Margin=new Thickness(0, n==0?32:-6,0,n==steps.Count-1?32:-6) });
@@ -179,65 +249,73 @@ namespace FlowShell {
                     Child=new TextBlock {Text=(n+1).ToString(),HorizontalAlignment=HorizontalAlignment.Center,
                     VerticalAlignment=VerticalAlignment.Center,Foreground=Color("#667692"),FontSize=12,FontWeight=FontWeights.SemiBold} });
                 row.Children.Add(rail);
+                }
                 var inside = new DockPanel();
                 var remove=new Button {Style=(Style)ui.FindResource("Plain"), Content="\uE711", FontFamily=new FontFamily("Segoe MDL2 Assets"),
                     Foreground=Color("#79859C"), ToolTip="Remove step", FontSize=11, Padding=new Thickness(8), VerticalAlignment=VerticalAlignment.Center};
-                remove.Click += delegate { Change(delegate { steps.RemoveAt(n); }); };
+                remove.Click += delegate { Change(delegate { lane.Items.RemoveAt(n);lane.Sync(); }); };
                 DockPanel.SetDock(remove,Dock.Right); inside.Children.Add(remove);
                 var duplicate=new Button{Style=(Style)ui.FindResource("Plain"),Content="\uE8C8",FontFamily=new FontFamily("Segoe MDL2 Assets"),
                     Foreground=Color("#79859C"),ToolTip="Duplicate step",FontSize=13,Padding=new Thickness(6),VerticalAlignment=VerticalAlignment.Center};
-                duplicate.Click+=delegate {Change(delegate {steps.Insert(n+1,s.Copy());});};
+                duplicate.Click+=delegate {InsertIn(lane,n+1,s.Copy());};
                 DockPanel.SetDock(duplicate,Dock.Right);inside.Children.Add(duplicate);
                 if(s.OutputName!=null) {
                     var send=new Button{Style=(Style)ui.FindResource("Plain"),Content="\uE72A",FontFamily=new FontFamily("Segoe MDL2 Assets"),
                         Foreground=Color("#5A47D2"),ToolTip="Insert Write output for $"+s.OutputName,FontSize=13,Padding=new Thickness(6),VerticalAlignment=VerticalAlignment.Center};
-                    send.Click+=delegate {Change(delegate { steps.Insert(n+1,new Step("Out","$"+s.OutputName)); });};
+                    send.Click+=delegate {InsertIn(lane,n+1,new Step("Out","$"+s.OutputName));};
                     DockPanel.SetDock(send,Dock.Right);inside.Children.Add(send);
                 }
                 var main=new DockPanel{ Background=Brushes.Transparent, ToolTip=s.Source };
-                main.Children.Add(new TextBlock {Text="\uE700",FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=12,
+                if(!nested) main.Children.Add(new TextBlock {Text="\uE700",FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=12,
                     VerticalAlignment=VerticalAlignment.Center, Foreground=Color("#A3AEC1"),Margin=new Thickness(0,0,10,0)});
-                main.Children.Add(new Border { Child=Icon(style),Width=36,Height=36,CornerRadius=new CornerRadius(8),
+                main.Children.Add(new Border { Child=Icon(style),Width=nested?28:36,Height=nested?28:36,CornerRadius=new CornerRadius(8),
                     Background=Color(style.Fill), Margin=new Thickness(0,0,11,0) });
                 var desc=new StackPanel{ VerticalAlignment=VerticalAlignment.Center };
                 desc.Children.Add(Label(s.Label,14,"#263550",true));
                 var detail=Label(s.Detail,12,"#60708A"); detail.Margin=new Thickness(0,3,0,0);
                 desc.Children.Add(detail); main.Children.Add(desc);
-                EnableDrag(main,new DragItem{Index=n},delegate { Edit(s.Copy(),n,true); });
+                EnableDrag(main,new DragItem{Index=n,From=lane},delegate { EditAt(lane,n,s.Copy(),true); });
                 inside.Children.Add(main);
                 var card=new Border { Background=Brushes.White, BorderBrush=Color("#DCE2ED"), BorderThickness=new Thickness(1),
-                    CornerRadius=new CornerRadius(9), Padding=new Thickness(12,9,7,9), MinHeight=68 };
+                    CornerRadius=new CornerRadius(9), Padding=nested?new Thickness(6,7,3,7):new Thickness(10,9,6,9), MinHeight=nested?52:64 };
                 card.MouseEnter += delegate { card.BorderBrush=Color("#9B90EE"); };
                 card.MouseLeave += delegate { card.BorderBrush=Color("#DCE2ED"); };
                 var group=new StackPanel();group.Children.Add(inside);
                 card.Child=group;
-                if(s.Kind!="Script" && !s.Spec.IsCommand) {
+
+                if(s.Kind!="Script" && !s.Spec.IsCommand && lane.Depth<24) {
                     for(int b=0;b<s.Spec.Fields.Length;b++) {
                         if(s.Spec.Fields[b].Type!='b') continue;
-                        int field=b;
-                        var zone=new Border{Background=Color("#F3F1FE"),Padding=new Thickness(8,6,8,6),Margin=new Thickness(0,6,4,0),
-                            CornerRadius=new CornerRadius(5),ToolTip=s.Values[b]};
-                        zone.Tag=new Branch{Position=n,Field=field,Zone=zone};
-                        string action=s.Values[b]==s.Spec.Fields[b].Default?"Drop to replace example":"Drop to append";
-                        zone.Child=Label(s.Spec.Fields[b].Label+"   ·   "+action,12,"#5F4FC0",true);
-                        zone.MouseLeftButtonUp+=delegate {Edit(s.Copy(),n,true);};
-                        group.Children.Add(zone);
+                        var contents=BlockText(s.Values[b],false);
+                        List<Step> kids;
+                        try {
+                            var block=Workflow.Parse(contents);
+                            kids=block.Parameters==null?block.Steps:new List<Step>{new Step("Script",contents)};
+                        }
+                        catch(Exception) {kids=new List<Step>{new Step("Script",contents)};}
+                        var zone=new Border{Background=Color("#F4F3FD"),Padding=new Thickness(6,5,5,4),
+                            Margin=new Thickness(0,7,0,0),BorderBrush=Color("#A092ED"),BorderThickness=new Thickness(2,0,0,0),CornerRadius=new CornerRadius(4)};
+                        var body=new StackPanel();
+                        var inner=new Branch{Parent=lane,Owner=s,Field=b,Zone=zone,Items=kids,Panel=new StackPanel(),Depth=lane.Depth+1};
+                        zone.Tag=inner;zone.Child=body;
+                        string label=s.Spec.Fields[b].Label;
+                        var bar=new DockPanel{Margin=new Thickness(3,1,3,2)};
+                        var hint=Label(kids.Count==0?"Drop action here":kids.Count.ToString(),11,"#766DAC");
+                        DockPanel.SetDock(hint,Dock.Right);bar.Children.Add(hint);
+                        bar.Children.Add(Label(label,12,"#5844BB",true));
+                        body.Children.Add(bar);body.Children.Add(inner.Panel);
+                        group.Children.Add(zone);DrawLane(inner);
                     }
                 }
                 row.Children.Add(card);
-                list.Children.Add(new Border{Child=row,Padding=new Thickness(0,5,0,5)});
+                lane.Panel.Children.Add(new Border{Child=row,Padding=new Thickness(0,4,0,4),BorderBrush=Color("#6753DF")});
             }
         }
-
         void Change(Action change) {
             change();
             if(!UpdateSource(document.Compose())) Render(Workflow.Parse(baseline));
         }
-        void Move(int from,int to) {
-            if(to>from) to--;
-            if(from==to) return;
-            Change(delegate {var s=steps[from];steps.RemoveAt(from);steps.Insert(to,s);});
-        }
+        void Move(int from,int to) {MoveCard(root,from,root,to);}
         void Add(string kind,int pos) {
             int before=steps.Count;
             if(!Apply()) return;

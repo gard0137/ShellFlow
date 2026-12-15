@@ -52,6 +52,11 @@ namespace FlowShell {
                     Check(Txt("Total").Text==Library.Cmdlets.Count.ToString(),"Command tab");
                     Get<TextBox>("Search").Text="Get-Date";
                     Check(Txt("Total").Text=="1","Command filter");
+                    Get<TextBox>("Search").Text="archive DestinationPath";
+                    Check(Get<Panel>("Palette").Children.Count>=2 && Txt("Total").Text!="0","Search by module and parameter");
+                    Get<TextBox>("Search").Clear();
+                    Get<ComboBox>("Category").SelectedItem="Archive";
+                    Check(Txt("Total").Text=="2","Module grouping");
                     SetLibrary(false);
                     Load("$stamp = Get-Date -Format 'yyyy'\nWrite-Output -InputObject $stamp",null,"Clock.ps1");
                     Check(steps[0].Kind=="Get-Date","Recognize named command arguments");
@@ -91,11 +96,46 @@ namespace FlowShell {
                     Load(string.Join("\n",tasks.Select(x=>x.Source)),null,"Data.ps1");
                     Check(await Run(new Arguments()) && output.Text.Trim()=="8","CSV and JSON: "+output.Text);
                     log("JSON, CSV file write/read and sum passed");
+                    string book=Path.GetFullPath(Path.Combine(dir,Guid.NewGuid().ToString("N")+".xlsx"));
+                    var report=new[]{
+                        new Step("Csv","imported",temp),
+                        new Step("SheetSave",book,"Sales & Ops","$imported"),
+                        new Step("WaitFile",book,"1"),
+                        new Step("Sheets","sheets",book),
+                        new Step("Out","$sheets"),
+                        new Step("SheetRows","rows",book,"Sales & Ops"),
+                        new Step("Average","average","$rows","Amount"),
+                        new Step("Out","$average"),
+                        new Step("SheetCell","number",book,"Sales & Ops","A3"),
+                        new Step("Out","$number")
+                    };
+                    string sheetCode="param([string]$Label = 'Report')\n\n"+string.Join("\n",report.Select(a=>a.Source));
+                    var full=Workflow.Wrap(sheetCode);
+                    Check(Workflow.Unwrap(full)==sheetCode && full.Contains("function Wait-FlowFile") && !full.Contains("UIAutomationClient"),"Selective helper modules");
+                    File.WriteAllText(Path.Combine(dir,"report.ps1"),full,new System.Text.UTF8Encoding(true));
+                    Load(Workflow.Unwrap(full),null,"Report.ps1");
+                    Check(await Run(new Arguments()) && output.Text.Trim().Replace("\r","")=="Sales & Ops\n4\n5","Spreadsheet and file wait: "+output.Text);
+                    log("Workbook export, sheet list, cell read, table import and average passed");
+                    Load("$items = @('a','b')\n$items += ,'c'\n$reverse = @(& { $copy = @($items); [array]::Reverse($copy); $copy })\n$lookup = [ordered]@{}\n$lookup['a'] = '5'\n$lookup['a']\n$reverse -join ','",null,"Lists.ps1");
+                    Check(await Run(new Arguments()) && output.Text.Trim().Replace("\r","")=="5\nc,b,a","Lists: "+output.Text);
+                    log("List and dictionary actions passed");
+                    await TestDialog(log);
                     Load(new Step("Repeat").Source,null,"Loop.ps1");
-                    InsertNested(new Branch{Position=0,Field=2},new Step("Out","$i"),-1);
-                    InsertNested(new Branch{Position=0,Field=2},new Step("Out","ok"),-1);
+                    InsertIn(lanes[1],0,new Step("Out","$i"));
+                    InsertIn(lanes[1],1,new Step("Out","ok"));
                     Check(await Run(new Arguments()) && output.Text.Trim().Replace("\r","")=="1\nok\n2\nok\n3\nok","Nested: "+output.Text);
                     log("Nested loop passed");
+                    Load("foreach ($item in 1..3) {\n    if ($item -eq 1) {\n        Write-Output -InputObject 'first'\n    } else {\n        Write-Output -InputObject 'later'\n    }\n}",null,"Branches.ps1");
+                    Check(lanes.Count==4 && lanes[2].Panel.Children.Count==1 && lanes[3].Panel.Children.Count==1,"Nested visual branches");
+                    InsertIn(lanes[2],1,new Step("Out","$item"));
+                    MoveCard(lanes[2],1,lanes[3],1);
+                    Check(lanes[2].Items.Count==1 && lanes[3].Items.Count==2 && Txt("Count").Text=="5","Move between branches");
+                    string nested=Workflow.Unwrap(Workflow.Wrap(Body));
+                    Load(nested,null,"Branches.ps1");
+                    Check(lanes.Count==4 && lanes[3].Panel.Children.Count==2,"Nested reopen");
+                    Check(await Run(new Arguments()) && output.Text.Trim().Replace("\r","")=="first\nlater\n2\nlater\n3","Branch results: "+output.Text);
+                    Capture(Path.Combine(dir,"branches.png"));
+                    log("Nested visual blocks, moving between branches and reopening passed");
                     string title=Environment.GetEnvironmentVariable("FLOWSHELL_TEST_TARGET");
                     if(!string.IsNullOrEmpty(title)) {
                         var targets=await Task.Run(delegate {
@@ -108,6 +148,7 @@ namespace FlowShell {
                         Check(targets.All(m=>m!=null && m.Step.Values[0]==title),"External picker");
                         log("Picker: "+string.Join(",",targets.Select(m=>m.Step.Kind)));
                         Check(string.Join(",",targets.Select(m=>m.Step.Kind))=="Text,Click,Select,Table","Wrong picker type");
+                        await TestRecording(title,log);
                         var actions=new[]{
                             new Step("WaitUi",title,"Id","Field","2"),new Step("Text",title,"Id","Field","$Message"),
                             new Step("Click",title,"Id","Accept"),new Step("GetText",title,"Id","Field","text"),
@@ -119,7 +160,11 @@ namespace FlowShell {
                             new Step("Selection",title,"Id","Cities","city"),new Step("Out","$city"),
                             new Step("Exists",title,"Id","Missing","exists"),new Step("Out","$exists"),
                             new Step("WaitGone",title,"Id","Missing","1"),new Step("Info",title,"Id","Field","details"),
-                            new Step("Table",title,"Id","Records","rows"), new Step("Script","$rows[0].Process")
+                            new Step("Table",title,"Id","Records","rows"), new Step("Script","$rows[0].Process"),
+                            new Step("WindowWait",title,"1"),new Step("WindowExists","present",title),new Step("Out","$present"),
+                            new Step("ClearUi",title,"Id","Field"),new Step("AppendUi",title,"Id","Field","Check"),
+                            new Step("TextWait",title,"Id","Field","Check","1"),new Step("IndexUi",title,"Id","Options","0"),
+                            new Step("Selection",title,"Id","Options","choice"),new Step("Out","$choice")
                         };
                         string source="param([string]$Message)\n\n"+string.Join("\n",actions.Select(a=>a.Source));
                         string filePath=Path.GetFullPath(Path.Combine(dir,"Desktop.ps1"));
@@ -130,12 +175,88 @@ namespace FlowShell {
                         Check(Body==source,"Target form changed a field");
                         var args=new Arguments();args.Values["Message"]="External test";
                         bool ok=await Run(args);log(output.Text);
-                        Check(ok && output.Text.Trim().Replace("\r","")=="External test\nGreen\nTrue\nRed\nGreen\nToronto\nFalse\npowershell","Desktop results");
+                        Check(ok && output.Text.Trim().Replace("\r","")=="External test\nGreen\nTrue\nRed\nGreen\nToronto\nFalse\npowershell\nTrue\nRed","Desktop results");
                     }
                     result=0; log("PASS");
                 } catch(Exception ex) { File.WriteAllText(Path.Combine(dir,"failure.txt"),ex.ToString()); }
                 Application.Current.Shutdown(result);
             };
+        }
+
+        async Task TestDialog(Action<string> log) {
+            string title="FlowShell confirmation "+Guid.NewGuid().ToString("N");
+            Load(new Step("YesNo","answer",title,"Temporary dialog test").Source+"\nWrite-Output -InputObject $answer",null,"Dialog.ps1");
+            var execution=Run(new Arguments());
+            bool clicked=false;
+            int pid=child.Id;
+            for(int i=0;i<50 && !execution.IsCompleted;i++) {
+                await Task.Delay(100);
+                if(clicked) continue;
+                clicked=await Task.Run(delegate {
+                    var target=Target(title);
+                    if(target==null || target.Current.ProcessId!=pid) return false;
+                    var yes=Child(target,"6");
+                    if(yes==null) return false;
+                    ((InvokePattern)yes.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                    return true;
+                });
+            }
+            if(!execution.IsCompleted) RunOrStop();
+            Check(await execution && clicked && output.Text.Trim()=="True","Confirmation dialog: "+output.Text);
+            log("Confirmation dialog input passed");
+        }
+        static AutomationElement Target(string title) {
+            return AutomationElement.RootElement.FindFirst(TreeScope.Children,
+                new PropertyCondition(AutomationElement.NameProperty,title));
+        }
+        static AutomationElement Child(AutomationElement parent,string id) {
+            return parent.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id));
+        }
+        async Task TestRecording(string title,Action<string> log) {
+            Load("",null,"Recording.ps1");
+            host=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(ui);
+            var match=await Task.Run(()=>Inspect(Child(Target(title),"Field"),"Record"));
+            Check(match!=null && match.Title==title,"Record window selection");
+            BeginRecording(match);
+            for(int i=0;i<100 && toolbar==null;i++) await Task.Delay(50);
+            Check(toolbar!=null,"Recorder failed to start");
+            await Task.Run(delegate {
+                var target=Target(title);
+                var edit=(ValuePattern)Child(target,"Field").GetCurrentPattern(ValuePattern.Pattern);
+                edit.SetValue("D");System.Threading.Thread.Sleep(90);
+                edit.SetValue("Demo");System.Threading.Thread.Sleep(180);
+                ((InvokePattern)Child(target,"Accept").GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                System.Threading.Thread.Sleep(180);
+                var list=Child(target,"Options");
+                var item=list.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Green"));
+                ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+                System.Threading.Thread.Sleep(180);
+                ((TogglePattern)Child(target,"Enabled").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+            });
+            await Task.Delay(450);
+            log("Recorded: "+string.Join(" | ",captured.Select(s=>s.Source))+" / ignored "+recorder.Ignored);
+            Check(string.Join(",",captured.Select(s=>s.Kind))=="Text,Click,Select,Check" && captured[0].Values[3]=="Demo","Continuous recorder");
+            recorder.Paused=true;
+            await Task.Run(delegate {
+                var target=Target(title);
+                ((ValuePattern)Child(target,"Field").GetCurrentPattern(ValuePattern.Pattern)).SetValue("Reset");
+                ((TogglePattern)Child(target,"Enabled").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+            });
+            await Task.Delay(200);Check(captured.Count==4,"Pause recording");
+            var review=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
+            review.Tick+=delegate {
+                if(!ui.OwnedWindows.Cast<Window>().Any(w=>w.Title=="Review recording")) return;
+                review.Stop();AcceptDialog();
+            };
+            review.Start();FinishRecording();
+            for(int i=0;i<120 && steps.Count==0;i++) await Task.Delay(50);
+            review.Stop();
+            Check(steps.Count==4 && !recording && Body.Contains("Select-UiItem"),"Review recording");
+            Check(await Run(new Arguments()),"Recorded workflow replay: "+output.Text);
+            string applied=await Task.Run(()=>Child(Target(title),"Result").Current.Name);
+            Check(applied=="Demo","Recorded action replay value: "+applied);
+            Undo(false);Check(steps.Count==0,"Recording should undo as a batch");
+            log("Recording review, pause, replay, and batch undo passed");
         }
     }
 }

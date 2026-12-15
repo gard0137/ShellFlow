@@ -39,6 +39,11 @@ namespace FlowShell {
                 var app = new Application();
                 var editor = new Studio(test);
                 if (test) editor.Test(args[1]);
+                else if(args.Length==1 && Path.GetExtension(args[0]).Equals(".ps1",StringComparison.OrdinalIgnoreCase)) {
+                    string path=Path.GetFullPath(args[0]);
+                    editor.Load(Workflow.Unwrap(File.ReadAllText(path)),path,Path.GetFileName(path));
+                    editor.Status("Opened for editing. Review the script before running it.");
+                }
                 return app.Run(editor.ui);
             } catch(Exception ex) {
                 if (test) File.WriteAllText(Path.Combine(args[1], "failure.txt"), ex.ToString());
@@ -68,10 +73,13 @@ namespace FlowShell {
             Btn("Record").Click+=delegate {StartCapture(true);};
             Btn("Custom").Click+=delegate {Add("Script",steps.Count);};
             Btn("Arguments").Click+=delegate {EditInputs();};
-            Txt("ParamInfo").MouseLeftButtonDown+=delegate {if(!running && !picking) EditInputs();};
+            Txt("ParamInfo").MouseLeftButtonDown+=delegate {if(!running && !picking && !recording) EditInputs();};
             Btn("Clear").Click+=delegate {output.Clear();Txt("Result").Text="";};
             Btn("CopyOutput").Click+=delegate {CopyText(output.Text);};
-            Btn("CopyCode").Click+=delegate {if(Apply()) CopyText(Workflow.Wrap(Body));};
+            Btn("CopyCode").Click+=delegate {
+                try {if(Apply()) CopyText(Workflow.Wrap(Body));}
+                catch(Exception ex) {Error(ex.Message);}
+            };
             code.TextChanged+=delegate {
                 int lines=code.Text.Count(c=>c=='\n')+1;
                 Txt("Numbers").Text=string.Join("\n",Enumerable.Range(1,lines));
@@ -81,7 +89,7 @@ namespace FlowShell {
                 Get<ScrollViewer>("NumbersScroll").ScrollToVerticalOffset(e.VerticalOffset);
             }));
             ui.PreviewKeyDown+=delegate(object sender, KeyEventArgs e) {
-                if(picking) return;
+                if(picking || recording) return;
                 if(e.Key==Key.F5) RunOrStop(Keyboard.Modifiers==ModifierKeys.Shift);
                 else if(running || Keyboard.Modifiers!=ModifierKeys.Control) return;
                 else if(e.Key==Key.S) Save();
@@ -98,6 +106,7 @@ namespace FlowShell {
             ui.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e) {
                 if(testing) return;
                 if(picking) {EndPick();e.Cancel=true;return;}
+                if(recording) {FinishRecording();e.Cancel=true;return;}
                 if(running) {Error("Stop the running workflow first.");e.Cancel=true;return;}
                 e.Cancel=!Confirm();
             };
@@ -128,7 +137,7 @@ namespace FlowShell {
             DrawSteps();Refresh();
         }
         void Refresh() {
-            bool pending=Body!=baseline, editable=!running && !picking;
+            bool pending=Body!=baseline, editable=!running && !picking && !recording;
             Txt("Filename").Text=display+(Body==savedBody?"":"  *");Txt("Filename").ToolTip=file??"Unsaved workflow";
             foreach(var id in new[]{"New","Open","Save","Arguments","Custom","Record","Pick","Sample"}) Btn(id).IsEnabled=editable;
             Btn("Run").IsEnabled=running || (editable && !string.IsNullOrWhiteSpace(Body));

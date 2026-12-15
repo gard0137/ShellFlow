@@ -56,11 +56,11 @@ namespace FlowShell {
         }
         static ComboBox Choices(IEnumerable<string> values,string current,bool editable=false) {
             var c=new ComboBox{ItemsSource=values.ToArray(),Padding=new Thickness(8,6,6,6),MinHeight=33,FontSize=14,IsEditable=editable};
-            if(editable) c.Text=current;else c.SelectedItem=current;
+            if(editable) {c.IsTextSearchEnabled=false;c.Text=current;} else c.SelectedItem=current;
             return c;
         }
         IEnumerable<string> Variables(int position) {
-            return document.Inputs.Select(p=>p.Name.Extent.Text).Concat(steps.Take(position)
+            return localVariables.Concat(document.Inputs.Select(p=>p.Name.Extent.Text)).Concat(steps.Take(position)
                 .Where(s=>s.OutputName!=null).Select(s=>"$"+s.OutputName))
                 .Concat(new[]{"$PSScriptRoot","$HOME"}).Distinct(StringComparer.OrdinalIgnoreCase);
         }
