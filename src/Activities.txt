@@ -19,6 +19,29 @@ WaitUi^Wait for element^Wait-UiElement !target -Seconds ~3^nTimeout in seconds=1
 WaitGone^Wait until gone^Wait-UiElement !target -Seconds ~3 -Gone^nTimeout in seconds=10
 Info^Get element details^$~3 = Get-UiDetails !target^vStore in=details
 Scroll^Scroll into view^Show-UiElement !target
+Enabled^Element enabled^$~3 = (Get-UiDetails !target).Enabled^vStore in=enabled
+Visible^Element on screen^$~3 = -not (Get-UiDetails !target).Offscreen^vStore in=visible
+ClearUi^Clear text^Set-UiText !target -Text ([string]::Empty)
+AppendUi^Append text^Add-FlowElementText !target -Text ~3^sText
+TextWait^Wait for text^Wait-FlowElementText !target -Text ~3 -Seconds ~4^sExpected text^nTimeout in seconds=10
+IndexUi^Select item by index^Select-FlowElementIndex !target -Index ~3^nIndex (starts at 0)=0
+GridCell^Read table cell^$~3 = (Read-UiTable !target | Select-Object -Skip ~4 -First 1).~5^vStore in=cell^nRow (starts at 0)=0^sColumn name
+@Windows^E8A7^#4D4BB7^#EFECFF
+WindowExists^Window exists^$~0 = Test-FlowWindow -Title ~1^vStore in=exists^sExact title
+WindowWait^Wait for window^Wait-FlowWindow -Title ~0 -Seconds ~1^sExact title^nTimeout in seconds=15
+WindowGone^Wait for window to close^Wait-FlowWindow -Title ~0 -Seconds ~1 -Gone^sExact title^nTimeout in seconds=15
+WindowFocus^Activate window^Set-FlowWindow -Title ~0 -Action Focus^sExact title
+WindowMax^Maximize window^Set-FlowWindow -Title ~0 -Action Maximized^sExact title
+WindowMin^Minimize window^Set-FlowWindow -Title ~0 -Action Minimized^sExact title
+WindowNormal^Restore window^Set-FlowWindow -Title ~0 -Action Normal^sExact title
+@Dialogs^E8BD^#7352A8^#F2EAFD
+Popup^Show message^Show-FlowDialog -Mode Message -Title ~0 -Text ~1^sTitle=FlowShell^sMessage
+YesNo^Ask yes or no^$~0 = Show-FlowDialog -Mode Confirm -Title ~1 -Text ~2^vStore in=confirmed^sTitle=Confirm^sQuestion=Continue?
+Prompt^Ask for text^$~0 = Show-FlowDialog -Mode Text -Title ~1 -Text ~2 -Initial ~3^vStore in=answer^sTitle=Input^sPrompt=Enter a value^sDefault
+ChooseFile^Choose file^$~0 = Show-FlowDialog -Mode Open -Title ~1 -Text ~2^vStore in=path^sTitle=Choose file^sFile pattern=*.*
+ChooseFiles^Choose multiple files^$~0 = @(Show-FlowDialog -Mode Multiple -Title ~1 -Text ~2)^vStore in=paths^sTitle=Choose files^sFile pattern=*.*
+ChooseSave^Choose save location^$~0 = Show-FlowDialog -Mode Save -Title ~1 -Initial ~2^vStore in=path^sTitle=Save as^sProposed file name=Report.csv
+ChooseDir^Choose folder^$~0 = Show-FlowDialog -Mode Folder -Title ~1^vStore in=folder^sTitle=Choose folder
 @Inputs & output^E8B5^#006C60^#DCF6F0
 Out^Write output^Write-Output -InputObject ~0^sText or variable=$result
 Set^Set variable^$~0 = ~1^vVariable=result^sText or variable
@@ -31,12 +54,12 @@ Clipboard^Get clipboard^$~0 = Get-Clipboard -Raw^vStore in=text
 Copy^Set clipboard^Set-Clipboard -Value ~0^sText or variable=$text
 @Logic & loops^E8AB^#A95A12^#FFF1DD
 Wait^Wait^Start-Sleep -Milliseconds ~0^nMilliseconds=500
-If^If condition^if (~0) {\n~1\n}^eCondition=$result^bThen=    Write-Output $result
-Else^If / else^if (~0) {\n~1\n} else {\n~2\n}^eCondition=$result^bThen=    Write-Output $result^bOtherwise=    Write-Warning 'No result'
-For^For each^foreach ($~0 in ~1) {\n~2\n}^vItem variable=item^eCollection=$items^bLoop body=    Write-Output $item
-Repeat^Repeat^foreach ($~0 in 1..(~1)) {\n~2\n}^vCounter=i^nRepetitions=3^bLoop body=    Write-Output $i
-While^While loop^while (~0) {\n~1\n}^eCondition=$false^bLoop body=    break
-Try^Try / catch^try {\n~0\n} catch {\n~1\n}^bTry=    Write-Output 'Working'^bOn error=    Write-Warning $_.Exception.Message
+If^If condition^if (~0) {\n~1\n}^eCondition=$result^bThen
+Else^If / else^if (~0) {\n~1\n} else {\n~2\n}^eCondition=$result^bThen^bElse
+For^For each^foreach ($~0 in ~1) {\n~2\n}^vItem variable=item^eCollection=$items^bLoop body
+Repeat^Repeat^foreach ($~0 in 1..(~1)) {\n~2\n}^vCounter=i^nRepetitions=3^bLoop body
+While^While loop^while (~0) {\n~1\n}^eCondition=$false^bLoop body
+Try^Try / catch^try {\n~0\n} catch {\n~1\n}^bTry^bCatch
 Fail^Throw error^throw ~0^sMessage=Workflow failed
 Script^PowerShell code^~0^bPowerShell statements=Write-Output 'Hello'
 @Files & folders^E8B7^#2266AA^#E3F1FE
@@ -97,3 +120,63 @@ Drives^List drives^$~0 = @(Get-PSDrive -PSProvider FileSystem)^vStore in=drives
 Windows^List windows^$~0 = @(Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object Id, MainWindowTitle)^vStore in=windows
 Guid^Generate GUID^$~0 = [guid]::NewGuid().ToString()^vStore in=id
 Random^Random number^$~0 = Get-Random -Minimum ~1 -Maximum ~2^vStore in=number^nMinimum=1^nExclusive maximum=101
+@Excel workbooks^E80A^#087664^#DEF5EE
+Sheets^List Excel worksheets^$~0 = @(Read-FlowWorkbook -Path ~1 -List)^vStore in=sheets^fExcel file (.xlsx)
+SheetRows^Read Excel table^$~0 = @(Read-FlowWorkbook -Path ~1 -Sheet ~2)^vStore in=rows^fExcel file (.xlsx)^sSheet name (blank for first)
+SheetCell^Read Excel cell^$~0 = Read-FlowWorkbook -Path ~1 -Sheet ~2 -Cell ~3^vStore in=cell^fExcel file (.xlsx)^sSheet name (blank for first)^sCell address=A1
+SheetSave^Create Excel workbook^Write-FlowWorkbook -Path ~0 -Sheet ~1 -Rows ~2^fNew .xlsx file^sSheet name=Report^eRows=$rows
+@Lists & objects^E8FD^#006C60^#DCF6F0
+EmptyList^Create empty list^$~0 = @()^vVariable=items
+AppendItem^Add list item^$~0 += ,~1^vList variable=items^sValue
+Nth^Get list item^$~0 = @(~1)[~2]^vStore in=item^eList=$items^nIndex (starts at 0)=0
+HasItem^List contains item^$~0 = (~1 -contains ~2)^vStore in=found^eList=$items^sFind
+MergeLists^Combine lists^$~0 = @(~1) + @(~2)^vStore in=combined^eFirst list=$items^eSecond list=$other
+LastItems^Take last items^$~0 = @(~1 | Select-Object -Last ~2)^vStore in=last^eList=$items^nLimit=1
+SkipItems^Skip items^$~0 = @(~1 | Select-Object -Skip ~2)^vStore in=remaining^eList=$items^nHow many=1
+ReverseList^Reverse list^$~0 = @(& { $copy = @(~1); [array]::Reverse($copy); $copy })^vStore in=reversed^eList=$items
+SortDesc^Sort descending^$~0 = @(~1 | Sort-Object -Property ~2 -Descending)^vStore in=sorted^eRows=$rows^sProperty=Name
+Average^Average column^$~0 = (~1 | Measure-Object -Property ~2 -Average).Average^vStore in=average^eRows=$rows^sProperty=Amount
+MinValue^Minimum column^$~0 = (~1 | Measure-Object -Property ~2 -Minimum).Minimum^vStore in=minimum^eRows=$rows^sProperty=Amount
+MaxValue^Maximum column^$~0 = (~1 | Measure-Object -Property ~2 -Maximum).Maximum^vStore in=maximum^eRows=$rows^sProperty=Amount
+Prop^Get property^$~0 = (~1).~2^vStore in=value^eObject=$item^sProperty=Name
+AddProp^Add or update property^Add-Member -InputObject ~0 -NotePropertyName ~1 -NotePropertyValue ~2 -Force^eObject=$item^sProperty=Label^sValue
+HashMap^Create dictionary^$~0 = [ordered]@{}^vVariable=lookup
+PutKey^Set dictionary value^$~0[~1] = ~2^vDictionary=lookup^sKey^sValue
+GetKey^Get dictionary value^$~0 = $~1[~2]^vStore in=value^vDictionary=lookup^sKey
+GetKeys^List dictionary keys^$~0 = @(~1.Keys)^vStore in=keys^eDictionary=$lookup
+@File tools^E8B7^#2266AA^#E3F1FE
+WaitFile^Wait for file^Wait-FlowFile -Path ~0 -Seconds ~1^fFile^nTimeout in seconds=30
+WaitAbsent^Wait for file removal^Wait-FlowFile -Path ~0 -Seconds ~1 -Gone^fFile^nTimeout in seconds=30
+Newest^Find newest file^$~0 = Get-ChildItem -LiteralPath ~1 -File -Filter ~2 | Sort-Object LastWriteTime -Descending | Select-Object -First 1^vStore in=newest^fFolder=.^sFile pattern=*
+ListDeep^Find files recursively^$~0 = @(Get-ChildItem -LiteralPath ~1 -Filter ~2 -File -Recurse)^vStore in=files^fFolder=.^sFile pattern=*.csv
+InfoFile^Get file details^$~0 = Get-Item -LiteralPath ~1^vStore in=file^fFile
+FileName^Get file name^$~0 = [IO.Path]::GetFileName(~1)^vStore in=name^fPath
+BaseName^Get name without extension^$~0 = [IO.Path]::GetFileNameWithoutExtension(~1)^vStore in=baseName^fPath
+FileExt^Get file extension^$~0 = [IO.Path]::GetExtension(~1)^vStore in=extension^fPath
+FileParent^Get parent folder^$~0 = Split-Path -Path ~1 -Parent^vStore in=parent^fPath
+FileChange^Change path extension^$~0 = [IO.Path]::ChangeExtension(~1, ~2)^vStore in=path^fPath^sExtension=.csv
+FindLine^Find text in file^$~0 = @(Select-String -LiteralPath ~1 -Pattern ~2 -SimpleMatch)^vStore in=found^fFile^sText
+LoadJson^Read JSON file^$~0 = Get-Content -LiteralPath ~1 -Raw -Encoding UTF8 | ConvertFrom-Json^vStore in=data^fFile
+SaveJson^Write JSON file^ConvertTo-Json -InputObject ~0 -Depth 10 | Set-Content -LiteralPath ~1 -Encoding UTF8^eObject=$data^fFile to overwrite
+CsvParse^Parse CSV text^$~0 = @(ConvertFrom-Csv -InputObject ~1 -Delimiter ~2)^vStore in=rows^sCSV text or variable=$csv^sDelimiter=,
+SaveHtml^Write HTML report^~0 | ConvertTo-Html -Title ~1 | Set-Content -LiteralPath ~2 -Encoding UTF8^eRows=$rows^sReport title=Report^fFile to overwrite
+@Text tools^E8D2^#98417A^#FCE9F6
+EmptyText^Is blank^$~0 = [string]::IsNullOrWhiteSpace(~1)^vStore in=blank^sText=$text
+Starts^Starts with^$~0 = ([string]~1).StartsWith(~2)^vStore in=found^sText=$text^sPrefix
+Ends^Ends with^$~0 = ([string]~1).EndsWith(~2)^vStore in=found^sText=$text^sSuffix
+SubText^Extract substring^$~0 = ([string]~1).Substring(~2, ~3)^vStore in=result^sText=$text^nStart (zero based)=0^nLength=3
+JoinPair^Combine two texts^$~0 = [string]::Concat(~1, ~2)^vStore in=text^sFirst^sSecond
+ReplacePattern^Regex replace^$~0 = [regex]::Replace(~1, ~2, ~3)^vStore in=result^sText=$text^sPattern=\s+^sReplacement
+AllMatches^All regex matches^$~0 = @([regex]::Matches(~1, ~2) | ForEach-Object { $_.Value })^vStore in=results^sText=$text^sPattern=\d+
+UrlEncode^URL encode^$~0 = [uri]::EscapeDataString(~1)^vStore in=encoded^sText=$text
+UrlDecode^URL decode^$~0 = [uri]::UnescapeDataString(~1)^vStore in=decoded^sText=$encoded
+HtmlEscape^HTML encode^$~0 = [Net.WebUtility]::HtmlEncode(~1)^vStore in=html^sText=$text
+HtmlDecode^HTML decode^$~0 = [Net.WebUtility]::HtmlDecode(~1)^vStore in=text^sHTML=$html
+@Numbers & dates^E823^#995711^#FFF1DD
+Round^Round number^$~0 = [math]::Round([double](~1), ~2)^vStore in=rounded^eNumber=$value^nDecimal places=2
+Percent^Calculate percentage^$~0 = 100.0 * (~1) / (~2)^vStore in=percent^ePart=$part^eTotal=$total
+ParseDate^Parse date by format^$~0 = [datetime]::ParseExact(~1, ~2, [cultureinfo]::InvariantCulture)^vStore in=date^sDate text=$text^sFormat=yyyy-MM-dd
+Hours^Add hours^$~0 = ([datetime]~1).AddHours(~2)^vStore in=date^eDate=$now^eHours=1
+DateUtc^Current UTC date^$~0 = [datetime]::UtcNow^vStore in=utc
+DayStart^Start of day^$~0 = ([datetime]~1).Date^vStore in=day^eDate=$now
+TimeFormat^Format time span^$~0 = (~1).ToString(~2)^vStore in=duration^eTime span=$elapsed^sTime format=hh\:mm\:ss

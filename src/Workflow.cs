@@ -16,7 +16,8 @@ namespace FlowShell {
                 return Normalize(reader.ReadToEnd());
         }
         public static string Sample {get {return Resource("Names.ps1").TrimEnd();}}
-        static readonly string Runtime=Resource("Runtime.ps1").TrimEnd()+"\n";
+        static readonly string[] Helpers={"Runtime.ps1","Windows.ps1","Dialogs.ps1","Workbook.ps1","Files.ps1"};
+        static readonly string[] Modules=Helpers.Select(s=>Resource(s).TrimEnd()+"\n").ToArray();
         public string Header="", Original;
         public List<Step> Steps=new List<Step>();
         public ParamBlockAst Parameters;
@@ -48,7 +49,7 @@ namespace FlowShell {
                 var span=statement.Extent;
                 string gap=body.Substring(offset,span.StartOffset-offset);
                 if(gap.Trim(' ','\t','\n',';').Length>0) doc.Steps.Add(new Step("Script",gap.Trim('\n')));
-                doc.Steps.Add(Step.Recognize(span.Text));
+                doc.Steps.Add(Step.FromStatement(statement));
                 offset=span.EndOffset;
             }
             string tail=body.Substring(offset).Trim('\n');
@@ -59,11 +60,21 @@ namespace FlowShell {
         public static string Wrap(string body) {
             body=Normalize(body);
             var tree=Syntax(body);
-            if(Regex.IsMatch(body,@"(?i)\b(?:Set|Get|Read|Invoke|Select|Wait|Show|Test|Find)-Ui[A-Za-z]+\b") &&
-               !body.Contains("#region FlowShell UI Automation")) {
+            var commands=tree.FindAll(a=>a is CommandAst,true).Cast<CommandAst>()
+                .Select(a=>a.GetCommandName()).Where(name=>name!=null).ToArray();
+            Func<string,bool> calls=pattern=>commands.Any(name=>Regex.IsMatch(name,pattern,RegexOptions.IgnoreCase));
+            bool element=calls("-FlowElement");
+            bool[] need={element || calls(@"^(Set|Get|Read|Invoke|Select|Wait|Show|Test|Find)-Ui[A-Za-z]+$"),
+                element || calls("-FlowWindow$"),calls("-FlowDialog$"),calls("-FlowWorkbook$"),calls("-FlowFile$")};
+            var modules=Modules.Where((text,i)=>need[i] && !body.Contains(text.Split('\n')[0])).ToList();
+            if(modules.Count>0) {
                 int pos=tree.ParamBlock!=null?tree.ParamBlock.Extent.EndOffset:
                     tree.EndBlock!=null && tree.EndBlock.Statements.Count>0 ? tree.EndBlock.Statements[0].Extent.StartOffset : 0;
-                body=body.Insert(pos,(pos==0?"":"\n")+Runtime);
+                if(tree.BeginBlock!=null || tree.ProcessBlock!=null || (tree.EndBlock!=null && !tree.EndBlock.Unnamed)) {
+                    if(tree.BeginBlock==null) throw new Exception("Add a begin { } block for helper functions in a script with named blocks.");
+                    pos=body.IndexOf('{',tree.BeginBlock.Extent.StartOffset)+1;
+                }
+                body=body.Insert(pos,(pos==0?"":"\n")+string.Join("\n",modules));
                 Syntax(body);
             }
             return body.Replace("\n","\r\n");
@@ -81,14 +92,19 @@ namespace FlowShell {
                 }
                 throw new Exception("This legacy file has a modified runtime. Copy the actions into a new workflow to preserve your original file.");
             }
-            int index=body.IndexOf(Runtime,StringComparison.Ordinal);
-            if(index>=0) body=body.Remove(index>0 && body[index-1]=='\n'?index-1:index,Runtime.Length+(index>0 && body[index-1]=='\n'?1:0));
+            foreach(var helper in Modules.Reverse()) {
+                int index=body.IndexOf(helper,StringComparison.Ordinal);
+                if(index<0) continue;
+                int gap=index>0 && body[index-1]=='\n'?1:0;
+                body=body.Remove(index-gap,helper.Length+gap);
+            }
             return body;
         }
     }
 
     class Step {
         public Activity Spec;
+        public string Original;
         public string[] Values;
         public string Kind {get{return Spec.Kind;}}
         public string Label {get{return Spec.Label;}}
@@ -128,17 +144,51 @@ namespace FlowShell {
                 default:return s;
             }
         }
-        public string Source {get{return Regex.Replace(Spec.Template,@"~(\d+)",m=>Encode(int.Parse(m.Groups[1].Value)));}}
+        public string Source {get{return Original??Regex.Replace(Spec.Template,@"~(\d+)",m=>Encode(int.Parse(m.Groups[1].Value)));}}
         public void Validate() {
             for(int i=0;i<Values.Length;i++) {
                 var f=Spec.Fields[i]; string v=Values[i];
                 if(f.Type=='v' && !Regex.IsMatch(v,@"^\$?[A-Za-z_]\w*\z")) throw new Exception("Use a variable name such as result.");
                 if(f.Type=='n' && !Regex.IsMatch(v,@"^(?:[0-9]{1,9}|\$[a-zA-Z_]\w*)\z")) throw new Exception("Use a non-negative whole number or $variable.");
                 if(f.Type=='k' && v!="Id" && v!="Name") throw new Exception("Choose Id or Name.");
+                if(f.Type=='b' && Kind!="Script" && !Spec.IsCommand) continue;
                 if(string.IsNullOrWhiteSpace(v) && (f.Type!='s' || (Spec.Desktop && i<3))) throw new Exception("Enter a value for "+f.Label+".");
             }
             var tree=Workflow.Syntax(Source);
             if(Kind!="Script" && (tree.EndBlock==null || tree.EndBlock.Statements.Count!=1)) throw new Exception("Enter a single expression or use a PowerShell code step.");
+        }
+        // Branch boundaries come from the PowerShell parser. A regex cannot reliably
+        // distinguish an inner else/catch from the one belonging to the outer block.
+        static string Inner(StatementBlockAst block) {
+            var text=block.Extent.Text;
+            return text.Substring(1,text.Length-2).Trim('\n');
+        }
+        public static Step FromStatement(StatementAst statement) {
+            string raw=statement.Extent.Text;
+            Step step=null;
+            var branch=statement as IfStatementAst;
+            var loop=statement as ForEachStatementAst;
+            var test=statement as WhileStatementAst;
+            var guard=statement as TryStatementAst;
+            if(branch!=null && branch.Clauses.Count==1) {
+                var part=branch.Clauses[0];
+                step=branch.ElseClause==null ? new Step("If",part.Item1.Extent.Text,Inner(part.Item2)) :
+                    new Step("Else",part.Item1.Extent.Text,Inner(part.Item2),Inner(branch.ElseClause));
+            } else if(loop!=null && loop.Flags==ForEachFlags.None && string.IsNullOrEmpty(loop.Label) &&
+                      Regex.IsMatch(loop.Variable.Extent.Text,@"^\$[A-Za-z_]\w*$")) {
+                string expr=loop.Condition.Extent.Text;
+                var repeat=Regex.Match(expr,@"^1\.\.\((\d+|\$[a-zA-Z_]\w*)\)$");
+                step=new Step(repeat.Success?"Repeat":"For",loop.Variable.VariablePath.UserPath,
+                    repeat.Success?repeat.Groups[1].Value:expr,Inner(loop.Body));
+            } else if(test!=null && string.IsNullOrEmpty(test.Label)) {
+                step=new Step("While",test.Condition.Extent.Text,Inner(test.Body));
+            } else if(guard!=null && guard.Finally==null && guard.CatchClauses.Count==1 &&
+                      guard.CatchClauses[0].CatchTypes.Count==0) {
+                step=new Step("Try",Inner(guard.Body),Inner(guard.CatchClauses[0].Body));
+            }
+            if(step==null) return Recognize(raw);
+            if(step.Source!=raw) step.Original=raw;
+            return step;
         }
         public static Step Recognize(string raw) {
             foreach(var spec in Library.Recognizers) {

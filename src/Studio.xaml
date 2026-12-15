@@ -94,7 +94,7 @@
       <Border Background="#EEF1F6" CornerRadius="10" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="8,2,0,0" Padding="8,2"><TextBlock x:Name="Count" Foreground="#50617A" FontSize="12" FontWeight="SemiBold"/></Border>
      </DockPanel>
      <DockPanel DockPanel.Dock="Top" Margin="16,1,14,12">
-      <Button x:Name="Record" DockPanel.Dock="Right" Padding="8,5" FontSize="12" ToolTip="Capture a series of targets with F8"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="#E24A60"/><TextBlock>Record</TextBlock></StackPanel></Button>
+      <Button x:Name="Record" DockPanel.Dock="Right" Padding="8,5" FontSize="12" ToolTip="Press F8 once on a window, interact normally, then stop to review the recording"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="#E24A60"/><TextBlock>Record</TextBlock></StackPanel></Button>
       <TextBlock x:Name="ParamInfo" TextTrimming="CharacterEllipsis" Foreground="#5A6592" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" Cursor="Hand"/>
      </DockPanel>
      <DockPanel DockPanel.Dock="Bottom" Margin="12,8">
@@ -103,7 +103,7 @@
       <TextBlock Text="Drag steps to reorder" Foreground="#6F7D96" VerticalAlignment="Center" FontSize="12"/>
      </DockPanel>
      <Grid Background="#F6F8FC">
-      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,9"><StackPanel x:Name="Steps"/></ScrollViewer>
+      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="10,9"><StackPanel x:Name="Steps" Width="{Binding ViewportWidth, ElementName=Scroll}"/></ScrollViewer>
       <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
        <Border Background="#E9E6FF" CornerRadius="14" Width="54" Height="54"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="24" Foreground="#6452D6"/></Border>
        <TextBlock Text="Build your workflow" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,14,0,7"/>

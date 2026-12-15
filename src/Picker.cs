@@ -26,11 +26,12 @@ namespace FlowShell {
         DispatcherTimer timer;
         Step current;
         Rect hoverBounds;
-        class Match { public Step Step; public Rect Rect; }
+        internal class Match { public Step Step; public Rect Rect; public AutomationElement Window; public string Title; }
+        Match hoverMatch;
 
         Action<Step> onPick;
         string wanted;
-        static Match Inspect(AutomationElement element,string request=null) {
+        internal static Match Inspect(AutomationElement element,string request=null) {
             var walker=TreeWalker.ControlViewWalker;
             AutomationElement target=null,top=null;
             string kind="",item="";
@@ -58,21 +59,23 @@ namespace FlowShell {
                 }
                 element=walker.GetParent(element);
             }
-            if(target==null || top==null || target.Equals(top) || string.IsNullOrWhiteSpace(top.Current.Name)) return null;
+            if(top==null || string.IsNullOrWhiteSpace(top.Current.Name)) return null;
+            if(request=="Record") {
+                if(top.Current.ProcessId==Process.GetCurrentProcess().Id || top.Current.BoundingRectangle.IsEmpty) return null;
+                return new Match{Window=top,Title=top.Current.Name,Rect=top.Current.BoundingRectangle};
+            }
+            if(target==null || target.Equals(top)) return null;
             var data=target.Current;
             bool useId=!string.IsNullOrEmpty(data.AutomationId);
             string id=useId?data.AutomationId:data.Name;
             if(string.IsNullOrWhiteSpace(id) || data.BoundingRectangle.IsEmpty) return null;
             var step=new Step(request??kind,Step.AsText(top.Current.Name),useId?"Id":"Name",Step.AsText(id));
             if(step.Kind=="Select") step.Values[3]=Step.AsText(item);
-            return new Match{Rect=data.BoundingRectangle,Step=step};
+            return new Match{Rect=data.BoundingRectangle,Step=step,Window=top,Title=top.Current.Name};
         }
-        void StartCapture(bool repeat) {
-            if(!Apply()) return;
-            Pick(delegate(Step selected) {
-                if(selected==null) return;
-                if(Edit(selected,steps.Count,false) && repeat) StartCapture(true);
-            });
+        void StartCapture(bool continuous) {
+            if(continuous) Pick(null,"Record");
+            else Pick(delegate(Step selected) {if(selected!=null) Edit(selected,steps.Count,false);});
         }
         Window Overlay(UIElement content) {
             var w = new Window {WindowStyle=WindowStyle.None, AllowsTransparency=true, Background=Brushes.Transparent,
@@ -91,12 +94,12 @@ namespace FlowShell {
                 UnregisterHotKey(host.Handle,110); Error("F8 or Escape is in use by another app."); return;
             }
             host.AddHook(HotKey);
-            picking=true; pickSession++; current=null;
+            picking=true; pickSession++; current=null;hoverMatch=null;
             Refresh();
             outline=Overlay(new Border {BorderBrush=Color("#6944FF"), BorderThickness=new Thickness(3), Background=Color("#186944FF")});
             description=Label("Point at a field, button or table",13,"#C6D9FF");
             var panel=new StackPanel();
-            panel.Children.Add(Label("FlowShell    /    F8 to select    ·    Esc to cancel",14,"White",true));
+            panel.Children.Add(Label(wanted=="Record"?"F8 records this window including text  ·  Esc cancels":"FlowShell    /    F8 to select    ·    Esc to cancel",14,"White",true));
             panel.Children.Add(description);
             banner=Overlay(new Border{CornerRadius=new CornerRadius(9), Background=Color("#16243D"), Padding=new Thickness(16,10,16,10),Child=panel});
             banner.Width=390; banner.Height=66; banner.Left=SystemParameters.WorkArea.Left+16;banner.Top=SystemParameters.WorkArea.Top+16;
@@ -114,12 +117,13 @@ namespace FlowShell {
             catch(Exception) { /* controls may disappear during inspection */ }
             finally { inspecting=false; }
             if (!picking || session!=pickSession) return;
+            hoverMatch=match;
             current=match==null?null:match.Step;
             hoverBounds=match==null ? Rect.Empty : match.Rect;
             if (match==null) {
-                outline.Hide(); description.Text="Point at a supported field, button or table"; return;
+                outline.Hide(); description.Text=wanted=="Record"?"Point at another app window":"Point at a supported field, button or table"; return;
             }
-            description.Text=current.Label+"    /    "+current.Values[2]+"    /    "+current.Values[0];
+            description.Text=wanted=="Record"?match.Title:current.Label+"    /    "+current.Values[2]+"    /    "+current.Values[0];
             var rect=match.Rect;
             outline.Show();
             SetWindowPos(new WindowInteropHelper(outline).Handle,new IntPtr(-1),(int)rect.X,(int)rect.Y,(int)rect.Width,(int)rect.Height,0x10);
@@ -128,12 +132,17 @@ namespace FlowShell {
             if (msg==0x0312 && picking && (wp.ToInt32()==110 || wp.ToInt32()==111)) {
                 handled=true;
                 Pixel point; GetCursorPos(out point);
-                if (wp.ToInt32()==110 && (current==null || !hoverBounds.Contains(new Point(point.X,point.Y)))) {
+                if (wp.ToInt32()==110 && (hoverMatch==null || !hoverBounds.Contains(new Point(point.X,point.Y)))) {
                     description.Text="Wait for the outline or try another control."; return IntPtr.Zero;
                 }
                 var chosen=wp.ToInt32()==110 ? current : null;
                 var callback=onPick;
+                var selected=hoverMatch;
                 EndPick();
+                if(wanted=="Record") {
+                    if(wp.ToInt32()==110) BeginRecording(selected);
+                    return IntPtr.Zero;
+                }
                 ui.Dispatcher.BeginInvoke(new Action(delegate {
                     if (ui.WindowState==WindowState.Minimized) ui.WindowState=WindowState.Normal;
                     ui.Activate();

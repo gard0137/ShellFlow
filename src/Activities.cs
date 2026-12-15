@@ -16,6 +16,7 @@ namespace FlowShell {
         public string Kind, Group, Label, Template, Icon, Ink, Fill;
         public Field[] Fields;
         public bool Desktop;
+        public string SearchText;
         public bool IsCommand { get {return Kind.Contains("-");} }
         public Regex Pattern;
         public Activity(string[] columns,string[] category) {
@@ -25,6 +26,11 @@ namespace FlowShell {
             var fields=columns.Skip(3);
             if(Desktop) fields=new[]{"sWindow title","kMatch by=Id","sControl identifier"}.Concat(fields);
             Fields=fields.Select(s=>new Field(s)).ToArray();
+            SearchText=Label+" "+Group+" "+Template+" "+string.Join(" ",Fields.Select(f=>f.Label));
+            if(IsCommand) {
+                SearchText+=" "+CmdCall.Modules[Kind]+" "+string.Join(" ",CmdCall.Commands[Kind]
+                    .SelectMany(s=>s.Fields).Select(f=>f.Name).Distinct());
+            }
             switch(Kind) {
                 case "Text": case "GetText":Icon="\uE8D2";break;
                 case "Click":Icon="\uE962";break;
@@ -68,9 +74,11 @@ namespace FlowShell {
                     category[1]=char.ConvertFromUtf32(Convert.ToInt32(category[1],16));
                 } else All.Add(new Activity(line.Split('^'),category));
             }
-            Recognizers=All.Where(a=>a.Kind!="Script").OrderByDescending(a=>a.Template.Length).ToArray();
-            foreach(string name in CmdCall.Commands.Keys.OrderBy(n=>n))
-                Cmdlets.Add(new Activity(new[]{name,name,"~0","bCommand="+name},new[]{"Cmdlets","\uE756","#365DA8","#E9F0FF"}));
+            Recognizers=All.Where(a=>!a.Fields.Any(f=>f.Type=='b')).OrderByDescending(a=>a.Template.Length).ToArray();
+            foreach(string name in CmdCall.Commands.Keys.OrderBy(n=>CmdCall.Modules[n]).ThenBy(n=>n)) {
+                string module=CmdCall.Modules[name].Replace("Microsoft.PowerShell.","");
+                Cmdlets.Add(new Activity(new[]{name,name,"~0","bCommand="+name},new[]{module,"\uE756","#365DA8","#E9F0FF"}));
+            }
         }
     }
 }

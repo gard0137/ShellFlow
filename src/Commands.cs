@@ -9,10 +9,12 @@ using System.Windows.Controls;
 namespace FlowShell {
     class CmdParameter {
         public string Name,Type;
+        public string[] Suggestions;
         public bool Mandatory;
         public bool Switch {get{return Type=="SwitchParameter";}}
         public CmdParameter(string entry) {
             var parts=entry.Split(':');Name=parts[0];Type=parts[1];Mandatory=parts[2]=="1";
+            Suggestions=parts[3].Split(new[]{';'},StringSplitOptions.RemoveEmptyEntries);
         }
     }
     class CmdSet {
@@ -25,10 +27,14 @@ namespace FlowShell {
         public CmdSet Set;
         public Dictionary<string,string> Arguments=new Dictionary<string,string>();
         public static Dictionary<string,List<CmdSet>> Commands=new Dictionary<string,List<CmdSet>>();
+        public static Dictionary<string,string> Modules=new Dictionary<string,string>();
+        public static Dictionary<string,string> Kinds=new Dictionary<string,string>();
         static CmdCall() {
             foreach(var line in Workflow.Resource("Commands.txt").Split('\n')) {
                 if(line.Length==0) continue;
                 var parts=line.Split('|');
+                Modules[parts[0]]=parts[3];
+                Kinds[parts[0]]=parts[4];
                 if(!Commands.ContainsKey(parts[0])) Commands.Add(parts[0],new List<CmdSet>());
                 Commands[parts[0]].Add(new CmdSet{Name=parts[1],Fields=parts[2].Split(',').Where(s=>s.Length>0)
                     .Select(s=>new CmdParameter(s)).ToArray()});
@@ -92,7 +98,7 @@ namespace FlowShell {
             var call=CmdCall.Decode(step.Source,out unused)??new CmdCall{Set=CmdCall.Commands[command][0]};
             var form=new Form(this,command,replace?"Update command":"Add command",640);
             form.Note("Leave optional parameters blank. Enter text, $variable or =expression. Use $$ or == for a literal prefix. Review the command before running.");
-            form.Caption("Parameter set");
+            form.Caption(CmdCall.Modules[command]+"   /   "+CmdCall.Kinds[command]+"   /   Parameter set");
             var combo=Choices(CmdCall.Commands[command].Select(s=>s.Name),call.Set.Name);
             form.Fields.Children.Add(combo);
             var result=form.Input("Store in variable   ·   leave blank to send to output",call.Result);
@@ -117,8 +123,16 @@ namespace FlowShell {
                         line.Children.Add(toggle);
                     } else {
                         var type=Label(p.Type,11,"#6B7892");type.Width=110;type.ToolTip=p.Type;DockPanel.SetDock(type,Dock.Right);line.Children.Add(type);
-                        var input=Box(value??"");input.Margin=new Thickness(0,0,8,0);
-                        input.TextChanged+=delegate {call.Arguments[p.Name]=input.Text;update();};
+                        var options=p.Suggestions.Concat(Variables(position)).Distinct(StringComparer.OrdinalIgnoreCase);
+                        var input=Choices(options,value??"",true);
+                        input.IsTextSearchEnabled=false;input.Margin=new Thickness(0,0,8,0);
+                        input.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler(delegate(object sender,TextChangedEventArgs e) {
+                            var editor=e.OriginalSource as TextBox;
+                            if(editor!=null) {call.Arguments[p.Name]=editor.Text;update();}
+                        }));
+                        input.SelectionChanged+=delegate {
+                            if(input.SelectedItem!=null) {call.Arguments[p.Name]=(string)input.SelectedItem;update();}
+                        };
                         line.Children.Add(input);
                     }
                     fields.Children.Add(line);
