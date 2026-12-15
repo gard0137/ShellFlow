@@ -80,6 +80,7 @@
      </Grid>
      <ComboBox DockPanel.Dock="Top" x:Name="Category" Padding="9,6" Margin="1,0,4,8" FontSize="13" AutomationProperties.Name="Category"/>
      <Button x:Name="Custom" DockPanel.Dock="Bottom" Margin="1,8,4,2" Content="＋  PowerShell code" Foreground="#5542C6" Background="#F4F2FF" BorderBrush="#E9E5FF"/>
+     <Button x:Name="ManageModules" DockPanel.Dock="Bottom" Margin="1,5,4,0" Content="Manage modules" ToolTip="Discover installed modules and refresh command metadata"/>
      <ScrollViewer x:Name="ToolScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Palette"/></ScrollViewer>
     </DockPanel>
    </Border>

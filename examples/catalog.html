@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Studio supply list</title>
+<style>
+body {font:17px system-ui;color:#1e3447;margin:7vh auto;max-width:680px;background:#f6f9fc}
+h1 {letter-spacing:-1px} table {border-collapse:collapse;background:white;width:100%;margin-top:24px}
+th,td {text-align:left;padding:16px;border-bottom:1px solid #e1e9ee} th,button {background:#126b62;color:white}
+button,select,input {font:inherit;padding:8px;border:1px solid #dadfe4;border-radius:6px}
+</style>
+<h1>Studio supply list</h1>
+<label>Team <input id="team" size="10" value="Design"></label>
+<select id="period" aria-label="Period"><option>April</option><option>May</option></select>
+<label><input type="checkbox" id="tax"> Include tax</label>
+<button id="show" onclick="document.querySelector('h2').innerText=team.value+' / '+period.value">Update</button>
+<h2>Design / April</h2>
+<table id="supplies"><tr><th>Supply</th><th>Units</th><th>Price</th></tr>
+<tr><td>Sketch pads</td><td>6</td><td>12.50</td></tr>
+<tr><td>Brushes</td><td>8</td><td>4.75</td></tr>
+<tr><td>Canvas</td><td>4</td><td>16.00</td></tr></table>
+<p><a id="export" download="supplies.csv" href="data:text/csv,Supply%2CUnits%0ASketch%20pads%2C6%0ABrushes%2C8%0ACanvas%2C4">Download quantities</a></p>
+</html>

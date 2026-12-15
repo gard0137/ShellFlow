@@ -16,7 +16,8 @@ namespace FlowShell {
                 return Normalize(reader.ReadToEnd());
         }
         public static string Sample {get {return Resource("Names.ps1").TrimEnd();}}
-        static readonly string[] Helpers={"Runtime.ps1","Windows.ps1","Dialogs.ps1","Workbook.ps1","Files.ps1"};
+        static readonly string[] Helpers={"Runtime.ps1","Windows.ps1","Dialogs.ps1","Workbook.ps1","Files.ps1",
+            "Excel.ps1","Browser.ps1","Child.ps1"};
         static readonly string[] Modules=Helpers.Select(s=>Resource(s).TrimEnd()+"\n").ToArray();
         public string Header="", Original;
         public List<Step> Steps=new List<Step>();
@@ -57,6 +58,8 @@ namespace FlowShell {
             return doc;
         }
         // Plain scripts stay plain. A desktop script carries its UI Automation functions after param().
+        const string BrowserStart="# FlowShell browser lifetime\ntry {\n";
+        const string BrowserEnd="\n} finally { foreach ($flowSession in @($script:FlowSessions)) { Stop-FlowBrowser $flowSession } }\n# End FlowShell browser lifetime";
         public static string Wrap(string body) {
             body=Normalize(body);
             var tree=Syntax(body);
@@ -64,8 +67,10 @@ namespace FlowShell {
                 .Select(a=>a.GetCommandName()).Where(name=>name!=null).ToArray();
             Func<string,bool> calls=pattern=>commands.Any(name=>Regex.IsMatch(name,pattern,RegexOptions.IgnoreCase));
             bool element=calls("-FlowElement");
+            bool excel=calls("-FlowExcel$");
             bool[] need={element || calls(@"^(Set|Get|Read|Invoke|Select|Wait|Show|Test|Find)-Ui[A-Za-z]+$"),
-                element || calls("-FlowWindow$"),calls("-FlowDialog$"),calls("-FlowWorkbook$"),calls("-FlowFile$")};
+                element || calls("-FlowWindow$"),calls("-FlowDialog$"),excel || calls("-FlowWorkbook$"),calls("-FlowFile$"),
+                excel,calls("-FlowBrowser$|^Connect-FlowTab$"),calls("-FlowChild$")};
             var modules=Modules.Where((text,i)=>need[i] && !body.Contains(text.Split('\n')[0])).ToList();
             if(modules.Count>0) {
                 int pos=tree.ParamBlock!=null?tree.ParamBlock.Extent.EndOffset:
@@ -74,6 +79,8 @@ namespace FlowShell {
                     if(tree.BeginBlock==null) throw new Exception("Add a begin { } block for helper functions in a script with named blocks.");
                     pos=body.IndexOf('{',tree.BeginBlock.Extent.StartOffset)+1;
                 }
+                if(modules.Contains(Modules[6]) && tree.EndBlock!=null && tree.EndBlock.Unnamed && tree.UsingStatements.Count==0)
+                    body=body.Insert(pos,BrowserStart)+BrowserEnd;
                 body=body.Insert(pos,(pos==0?"":"\n")+string.Join("\n",modules));
                 Syntax(body);
             }
@@ -92,6 +99,9 @@ namespace FlowShell {
                 }
                 throw new Exception("This legacy file has a modified runtime. Copy the actions into a new workflow to preserve your original file.");
             }
+            int guard=body.IndexOf(BrowserStart,StringComparison.Ordinal);
+            if(guard>=0 && body.TrimEnd().EndsWith(BrowserEnd,StringComparison.Ordinal) && body.Contains(Modules[6]))
+                body=body.Remove(body.LastIndexOf(BrowserEnd,StringComparison.Ordinal),BrowserEnd.Length).Remove(guard,BrowserStart.Length);
             foreach(var helper in Modules.Reverse()) {
                 int index=body.IndexOf(helper,StringComparison.Ordinal);
                 if(index<0) continue;
@@ -151,6 +161,8 @@ namespace FlowShell {
                 if(f.Type=='v' && !Regex.IsMatch(v,@"^\$?[A-Za-z_]\w*\z")) throw new Exception("Use a variable name such as result.");
                 if(f.Type=='n' && !Regex.IsMatch(v,@"^(?:[0-9]{1,9}|\$[a-zA-Z_]\w*)\z")) throw new Exception("Use a non-negative whole number or $variable.");
                 if(f.Type=='k' && v!="Id" && v!="Name") throw new Exception("Choose Id or Name.");
+                if((f.Label=="CSS selector" || f.Label=="URL or local HTML path") && string.IsNullOrWhiteSpace(v))
+                    throw new Exception("Enter a value for "+f.Label+".");
                 if(f.Type=='b' && Kind!="Script" && !Spec.IsCommand) continue;
                 if(string.IsNullOrWhiteSpace(v) && (f.Type!='s' || (Spec.Desktop && i<3))) throw new Exception("Enter a value for "+f.Label+".");
             }

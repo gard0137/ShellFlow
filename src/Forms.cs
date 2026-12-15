@@ -92,12 +92,32 @@ namespace FlowShell {
                     panel.Children.Add(mode);readers.Add(()=>mode.Text);
                 } else if("sfn".Contains(f.Type)) {
                     form.Caption(f.Label);
-                    var dock=new DockPanel();var input=Choices(Variables(position),value,true);
+                    var suggestions=Variables(position);
+                    if(s.Kind=="WebStart" && i==2) suggestions=new[]{"Chrome","Edge"}.Concat(suggestions);
+                    if(s.Kind=="WebStart" && i==3) suggestions=new[]{"Visible","Headless"}.Concat(suggestions);
+                    if(s.Kind=="XStyle" && i==3) suggestions=new[]{"Header","Bold","Currency","Percent","Date","Normal"}.Concat(suggestions);
+                    var dock=new DockPanel();var input=Choices(suggestions,value,true);
+                    if(f.Label=="CSS selector") {
+                        var picker=new Button{Content="Pick on page",Margin=new Thickness(7,0,0,0)};
+                        picker.Click+=async delegate {
+                            picker.IsEnabled=false;
+                            try {await PickWeb(form,input,position,s.Kind=="WebTable");}
+                            catch(Exception ex) {if(form.Window.IsVisible) MessageBox.Show(form.Window,ex.Message,"Page picker");}
+                            finally {picker.IsEnabled=true;}
+                        };
+                        DockPanel.SetDock(picker,Dock.Right);dock.Children.Add(picker);
+                    }
                     if(f.Type=='f') {
                         var browse=new Button{Content="Browse",Margin=new Thickness(7,0,0,0)};
                         browse.Click+=delegate {
                             var d=new OpenFileDialog{CheckFileExists=false,Title="Choose file or type a new file name"};
-                            if(d.ShowDialog(form.Window)==true) input.Text=Step.AsText(d.FileName);
+                            if(s.Kind=="Child") {d.Filter="PowerShell workflow (*.ps1)|*.ps1";d.CheckFileExists=true;d.Title="Choose a workflow";}
+                            if(d.ShowDialog(form.Window)==true) {
+                                var path=d.FileName;
+                                if(s.Kind=="Child" && file!=null && string.Equals(System.IO.Path.GetDirectoryName(file),System.IO.Path.GetDirectoryName(path),StringComparison.OrdinalIgnoreCase))
+                                    path=System.IO.Path.GetFileName(path);
+                                input.Text=Step.AsText(path);
+                            }
                         };
                         DockPanel.SetDock(browse,Dock.Right);dock.Children.Add(browse);
                     }
@@ -106,6 +126,14 @@ namespace FlowShell {
                 } else {
                     string suffix=f.Type=='e'?"  ·  PowerShell expression":f.Type=='v'?"  ·  variable name":"";
                     var b=form.Input(f.Label+suffix,value,f.Type=='b'?(s.Kind=="Script"?280:100):0);
+                    if(s.Kind=="Child" && i==2) {
+                        var map=new Button{Content="Map inputs from script…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,6,0,0)};
+                        map.Click+=delegate {
+                            try {MapInputs(form,readers[1](),b,position);}
+                            catch(Exception ex) {MessageBox.Show(form.Window,ex.Message,"Map inputs");}
+                        };
+                        panel.Children.Add(map);
+                    }
                     readers.Add(()=>Workflow.Normalize(b.Text));
                 }
             }
