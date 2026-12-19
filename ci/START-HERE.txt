@@ -1,0 +1,18 @@
+ShellFlow Studio for Windows x64
+
+Extract all files to a writable folder. Open ShellFlow.exe.
+Requires Windows PowerShell 5.1 and .NET Framework 4.8.
+
+Click Example and press F5 to try the built-in workflow. Review the code
+before you run it. Scripts run with your Windows permissions.
+
+Open examples\SupplyReport.ps1 and press F5 for a local browser-to-Excel
+demo. Choose Chrome or Edge. Keep PriceRows.ps1 and catalog.html beside
+the report script. The workflow creates a workbook in the same folder.
+
+GitHub Actions builds are unsigned. Check the release notes for published
+checksums. See CODE_SIGNING.md for the code signing policy and PRIVACY.md
+for local data, networking and removal instructions.
+
+https://github.com/sudoKG/ShellFlow
+https://github.com/sudoKG/ShellFlow/releases

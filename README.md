@@ -4,7 +4,7 @@ ShellFlow Studio is a **drag-and-drop PowerShell script builder** for Windows Po
 
 The workflow itself is a readable `.ps1` file. Edit the code directly, switch back to the visual editor, and run the saved script from PowerShell without opening ShellFlow.
 
-[**Download ShellFlow for Windows x64**](https://github.com/gard0137/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) · [Release notes](https://github.com/gard0137/ShellFlow/releases/latest) · [Create your first PowerShell script](#create-your-first-powershell-script)
+[**Download ShellFlow for Windows x64**](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) · [Release notes](https://github.com/sudoKG/ShellFlow/releases/latest) · [Create your first PowerShell script](#create-your-first-powershell-script)
 
 ![ShellFlow's visual PowerShell editor showing a workflow that extracts an HTML table and creates an Excel report, alongside the generated script and output](Preview.png)
 
@@ -23,11 +23,17 @@ The workflow itself is a readable `.ps1` file. Edit the code directly, switch ba
 
 ShellFlow runs on 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8.
 
-1. Download the [portable ZIP with examples](https://github.com/gard0137/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) and choose **Extract All** in File Explorer.
+1. Download the [portable ZIP with examples](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) and choose **Extract All** in File Explorer.
 2. Open `ShellFlow.exe` in the extracted folder. No installer or build step is required.
 3. Click **Example** to try the built-in workflow, or open `examples\SupplyReport.ps1` for the [browser-to-Excel demo](#try-the-supply-report).
 
-If you only need the app, [download ShellFlow.exe](https://github.com/gard0137/ShellFlow/releases/latest/download/ShellFlow.exe). The executable is unsigned. The [release notes](https://github.com/gard0137/ShellFlow/releases/latest) include SHA-256 checksums for both downloads.
+If you only need the app, [download ShellFlow.exe](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow.exe). The executable is unsigned. The [release notes](https://github.com/sudoKG/ShellFlow/releases/latest) include SHA-256 checksums for both downloads.
+
+## Code signing policy
+
+ShellFlow v1.0.0 is unsigned. We are preparing to apply for free code signing through the SignPath Foundation. See the [Code signing policy](CODE_SIGNING.md) for current signing status, maintainer roles and verification steps. The [privacy policy](PRIVACY.md) covers desktop recording, network access, local data and removal.
+
+ShellFlow is available under the [MIT License](LICENSE).
 
 ## Build from source
 
@@ -39,6 +45,15 @@ Close any running copy of the current build first. Run these commands in PowerSh
 ```
 
 The build uses the Windows .NET Framework compiler and reads command metadata from locally installed Windows modules under the Windows PowerShell installation directory. It needs no package downloads.
+
+The [Windows build workflow](https://github.com/sudoKG/ShellFlow/actions/workflows/build.yml) compiles the app, checks its version and PowerShell examples, and verifies the portable package. To run the same checks after building, use Windows PowerShell 5.1 from a clean checkout.
+
+```powershell
+.\ci\Test-Build.ps1
+.\ci\Package.ps1
+```
+
+The workflow uploads an unsigned executable separately from the portable ZIP and checksums. Official downloads are published through [GitHub Releases](https://github.com/sudoKG/ShellFlow/releases).
 
 ## Try the supply report
 

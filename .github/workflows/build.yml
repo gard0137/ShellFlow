@@ -1,0 +1,68 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compile ShellFlow and generate the example
+        run: .\Build.ps1
+
+      - name: Test the build and verify executable metadata
+        id: verify
+        run: .\ci\Test-Build.ps1
+
+      - name: Assemble and check the portable ZIP
+        run: .\ci\Package.ps1
+
+      # SignPath expects the GitHub archive to contain only the EXE at its root.
+      - name: Upload unsigned executable
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ShellFlow-unsigned
+          path: build/ShellFlow.exe
+          if-no-files-found: error
+
+      - name: Upload portable package and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ShellFlow-portable-unsigned
+          path: |
+            build/ShellFlow-win-x64.zip
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Record source and artifact details
+        env:
+          ARTIFACT_ID: ${{ steps.unsigned.outputs.artifact-id }}
+          PRODUCT_VERSION: ${{ steps.verify.outputs.version }}
+        run: |
+          @(
+            "### ShellFlow $env:PRODUCT_VERSION (unsigned)"
+            "Commit $env:GITHUB_SHA"
+            ""
+            "Executable artifact ID $env:ARTIFACT_ID"
+            ""
+            Get-Content .\build\SHA256SUMS.txt | ForEach-Object { "    $_" }
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
