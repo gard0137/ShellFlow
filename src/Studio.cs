@@ -12,6 +12,8 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle(ShellFlow.Workflow.Title)]
 [assembly: System.Reflection.AssemblyProduct(ShellFlow.Workflow.Product)]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0")]
 
 namespace ShellFlow {
     partial class Studio {
