@@ -6,7 +6,7 @@ using System.Management.Automation.Language;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace FlowShell {
+namespace ShellFlow {
     class CmdParameter {
         public string Name,Type;
         public string[] Suggestions;

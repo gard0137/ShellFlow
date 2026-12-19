@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         string LocalPath(string value) {
             if(string.IsNullOrWhiteSpace(value) || value.StartsWith("$")) throw new Exception("Choose a file path to read its parameters.");
@@ -96,7 +96,7 @@ namespace FlowShell {
                 return true;
             };
             if(!form.Show()) return;
-            string prefix=Path.Combine(Path.GetTempPath(),"FlowShell-pick-"+Guid.NewGuid().ToString("N"));
+            string prefix=Path.Combine(Path.GetTempPath(),"ShellFlow-pick-"+Guid.NewGuid().ToString("N"));
             string script=prefix+".ps1", result=prefix+".txt";
             try {
                 File.WriteAllText(script,Workflow.Resource("Browser.ps1")+"\n"+Workflow.Resource("PickWeb.ps1"),new UTF8Encoding(true));
@@ -105,10 +105,10 @@ namespace FlowShell {
                     Arguments="-NoProfile -NonInteractive -File \""+script+"\"",
                     CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true
                 };
-                start.EnvironmentVariables["FLOWSHELL_PICK_URL"]=url;
-                start.EnvironmentVariables["FLOWSHELL_PICK_ENGINE"]=engine.Text;
-                start.EnvironmentVariables["FLOWSHELL_PICK_TABLE"]=table?"1":"0";
-                start.EnvironmentVariables["FLOWSHELL_PICK_RESULT"]=result;
+                start.EnvironmentVariables["SHELLFLOW_PICK_URL"]=url;
+                start.EnvironmentVariables["SHELLFLOW_PICK_ENGINE"]=engine.Text;
+                start.EnvironmentVariables["SHELLFLOW_PICK_TABLE"]=table?"1":"0";
+                start.EnvironmentVariables["SHELLFLOW_PICK_RESULT"]=result;
                 using(var child=Process.Start(start)) {
                     var errors=await child.StandardError.ReadToEndAsync();
                     await Task.Run(()=>child.WaitForExit());

@@ -9,7 +9,7 @@ using System.Management.Automation;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         Process child;
         bool stopped;
@@ -68,8 +68,8 @@ $ErrorActionPreference = 'Stop'
 $data = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))
 $run = [Management.Automation.PSSerializer]::Deserialize($data)
 $bound = $run.ValuesMap
-if ($run.Lines.Count) { $run.Lines | & $env:FLOWSHELL_SCRIPT @bound }
-else { & $env:FLOWSHELL_SCRIPT @bound }
+if ($run.Lines.Count) { $run.Lines | & $env:SHELLFLOW_SCRIPT @bound }
+else { & $env:SHELLFLOW_SCRIPT @bound }
 ";
         async Task ReadStream(StreamReader reader,bool error) {
             var buffer=new char[4096];
@@ -85,7 +85,7 @@ else { & $env:FLOWSHELL_SCRIPT @bound }
             if(running) return false;
             stopped=false;running=true;
             string dir=file==null?AppDomain.CurrentDomain.BaseDirectory:Path.GetDirectoryName(file);
-            string script=Path.Combine(file==null?Path.GetTempPath():dir,"FlowShell-"+Guid.NewGuid().ToString("N")+".ps1");
+            string script=Path.Combine(file==null?Path.GetTempPath():dir,"ShellFlow-"+Guid.NewGuid().ToString("N")+".ps1");
             var clock=Stopwatch.StartNew();
             try {
                 File.WriteAllText(script,Workflow.Wrap(Body),new UTF8Encoding(true));
@@ -97,7 +97,7 @@ else { & $env:FLOWSHELL_SCRIPT @bound }
                     CreateNoWindow=true,UseShellExecute=false,WorkingDirectory=dir,RedirectStandardInput=true,
                     RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
                 };
-                options.EnvironmentVariables["FLOWSHELL_SCRIPT"]=script;
+                options.EnvironmentVariables["SHELLFLOW_SCRIPT"]=script;
                 var data=new Hashtable{{"ValuesMap",args.Values},{"Lines",args.Lines}};
                 string payload=Convert.ToBase64String(Encoding.UTF8.GetBytes(PSSerializer.Serialize(data,5)));
                 child=Process.Start(options);

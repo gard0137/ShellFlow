@@ -1,6 +1,6 @@
 .test/
-/FlowShell.exe
-/FlowShell-demo.zip
+/*.exe
+/*-demo.zip
 
 # Keep personal recordings local. Put reviewed sample workflows in examples/.
 /*.ps1

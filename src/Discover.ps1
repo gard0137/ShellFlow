@@ -2,9 +2,9 @@
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 $ProgressPreference = 'SilentlyContinue'
-$outFile = $env:FLOWSHELL_CATALOG
+$outFile = $env:SHELLFLOW_CATALOG
 $modules = Get-Module -ListAvailable | Group-Object Name | ForEach-Object { $_.Group[0] }
-if (!$env:FLOWSHELL_SELECTION) {
+if (!$env:SHELLFLOW_SELECTION) {
     $modules | Sort-Object Name | ForEach-Object {
         if ($_.Name -match '^[a-z0-9_.-]+$') {
             $_.Name + '|' + $_.Version + '|' + $_.Path + '|' + $_.ExportedCommands.Count
@@ -13,7 +13,7 @@ if (!$env:FLOWSHELL_SELECTION) {
     exit 0
 }
 $common = 'Verbose','Debug','ErrorAction','WarningAction','InformationAction','ErrorVariable','WarningVariable','InformationVariable','OutVariable','OutBuffer','PipelineVariable'
-$chosen = Get-Content -LiteralPath $env:FLOWSHELL_SELECTION -Encoding UTF8
+$chosen = Get-Content -LiteralPath $env:SHELLFLOW_SELECTION -Encoding UTF8
 $lines = foreach ($path in $chosen) {
     $module = $modules | Where-Object { $_.Path -eq $path } | Select-Object -First 1
     if (!$module) { throw "The module at $path is unavailable. Refresh the list." }

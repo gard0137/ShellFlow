@@ -1,4 +1,4 @@
-#region FlowShell spreadsheet tables
+#region ShellFlow spreadsheet tables
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 function Read-FlowPart {

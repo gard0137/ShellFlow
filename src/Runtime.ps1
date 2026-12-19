@@ -1,4 +1,4 @@
-#region FlowShell UI Automation v2
+#region ShellFlow UI Automation v2
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 
 function Find-UiControl {

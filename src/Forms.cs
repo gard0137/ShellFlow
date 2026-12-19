@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using System.Management.Automation.Language;
 using Microsoft.Win32;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         class Form {
             public Window Window;

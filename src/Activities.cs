@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-namespace FlowShell {
+namespace ShellFlow {
     class Field {
         public char Type;
         public string Label, Default;
