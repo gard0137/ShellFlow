@@ -1,4 +1,4 @@
-#region FlowShell Excel editing
+#region ShellFlow Excel editing
 function Edit-FlowExcel {
     [CmdletBinding()]
     param([string]$Path, [string]$Sheet, [string]$Action, [string]$Address='A1', $Value)

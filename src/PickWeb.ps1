@@ -1,11 +1,11 @@
 $ErrorActionPreference = 'Stop'
-$browser = Start-FlowBrowser -Url $env:FLOWSHELL_PICK_URL -Engine $env:FLOWSHELL_PICK_ENGINE -Mode Visible
+$browser = Start-FlowBrowser -Url $env:SHELLFLOW_PICK_URL -Engine $env:SHELLFLOW_PICK_ENGINE -Mode Visible
 try {
     $js = @'
 (tableOnly) => new Promise(resolve => {
   const banner = document.createElement('div');
   banner.style.cssText = 'pointer-events:none;position:fixed;bottom:16px;left:16px;background:#26395a;color:white;padding:12px 20px;font:15px system-ui;z-index:2147483647;border-radius:8px';
-  banner.textContent = 'FlowShell  /  Shift + click a ' + (tableOnly?'table':'target') + ' to select    ·    Esc to cancel';
+  banner.textContent = 'ShellFlow  /  Shift + click a ' + (tableOnly?'table':'target') + ' to select    ·    Esc to cancel';
   document.body.appendChild(banner);
   let last, original;
   function target(e) { return tableOnly ? e.target.closest('table') : e.target; }
@@ -34,7 +34,7 @@ try {
   },true);
 })
 '@
-    $table = if ($env:FLOWSHELL_PICK_TABLE -eq '1') { 'true' } else { 'false' }
+    $table = if ($env:SHELLFLOW_PICK_TABLE -eq '1') { 'true' } else { 'false' }
     $reply = Send-FlowProtocol $browser Runtime.evaluate @{expression="($js)($table)";awaitPromise=$true;returnByValue=$true} 120
-    [IO.File]::WriteAllText($env:FLOWSHELL_PICK_RESULT,[string]$reply.result.value)
+    [IO.File]::WriteAllText($env:SHELLFLOW_PICK_RESULT,[string]$reply.result.value)
 } finally { Stop-FlowBrowser $browser }

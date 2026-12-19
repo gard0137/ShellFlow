@@ -1,4 +1,4 @@
-#region FlowShell file waits
+#region ShellFlow file waits
 function Wait-FlowFile {
     param([string]$Path, [int]$Seconds, [switch]$Gone)
     if (!$Path) { throw 'Provide a file path.' }

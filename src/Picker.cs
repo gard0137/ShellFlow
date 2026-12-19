@@ -9,7 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         [StructLayout(LayoutKind.Sequential)] struct Pixel { public int X, Y; }
         [DllImport("user32.dll")] static extern bool GetCursorPos(out Pixel p);
@@ -99,7 +99,7 @@ namespace FlowShell {
             outline=Overlay(new Border {BorderBrush=Color("#6944FF"), BorderThickness=new Thickness(3), Background=Color("#186944FF")});
             description=Label("Point at a field, button or table",13,"#C6D9FF");
             var panel=new StackPanel();
-            panel.Children.Add(Label(wanted=="Record"?"F8 records this window including text  ·  Esc cancels":"FlowShell    /    F8 to select    ·    Esc to cancel",14,"White",true));
+            panel.Children.Add(Label(wanted=="Record"?"F8 records this window including text  ·  Esc cancels":"ShellFlow    /    F8 to select    ·    Esc to cancel",14,"White",true));
             panel.Children.Add(description);
             banner=Overlay(new Border{CornerRadius=new CornerRadius(9), Background=Color("#16243D"), Padding=new Thickness(16,10,16,10),Child=panel});
             banner.Width=390; banner.Height=66; banner.Left=SystemParameters.WorkArea.Left+16;banner.Top=SystemParameters.WorkArea.Top+16;

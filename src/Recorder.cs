@@ -11,7 +11,7 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-namespace FlowShell {
+namespace ShellFlow {
     // All subscriptions are rooted at one explicitly selected window. The UIA
     // apartment owns registration and teardown and processes events in order.
     sealed class CaptureSession {
@@ -29,7 +29,7 @@ namespace FlowShell {
             root=window; Title=title; emit=receive;
         }
         public Task Start() {
-            var thread=new Thread(Listen){IsBackground=true,Name="FlowShell UI Automation"};
+            var thread=new Thread(Listen){IsBackground=true,Name="ShellFlow UI Automation"};
             thread.SetApartmentState(ApartmentState.MTA);
             thread.Start();return ready.Task;
         }
@@ -175,7 +175,7 @@ namespace FlowShell {
                     var hint=Label("F8 adds a table or text read under the pointer",12,"#657693");
                     hint.Margin=new Thickness(0,7,0,0);stack.Children.Add(hint);
                 }
-                toolbar=new Window{Title="FlowShell recorder",Width=380,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
+                toolbar=new Window{Title="ShellFlow recorder",Width=380,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
                     ShowInTaskbar=false,ShowActivated=false,Topmost=true,WindowStartupLocation=WindowStartupLocation.Manual,
                     Left=SystemParameters.WorkArea.Right-395,Top=SystemParameters.WorkArea.Top+18,Content=stack,Resources=ui.Resources};
                 toolbar.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e) {

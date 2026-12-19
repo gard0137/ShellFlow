@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         static TextBlock Label(string text, double size, string ink, bool bold = false) {
             return new TextBlock { Text=text, FontSize=size, Foreground=Color(ink),

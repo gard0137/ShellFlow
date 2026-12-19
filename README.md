@@ -1,16 +1,16 @@
-﻿# FlowShell Studio
+﻿# ShellFlow Studio
 
 Build, edit and run PowerShell automations on Windows. The workflow is a single readable `.ps1` file. Use a visual card for common operations, open the command browser for native cmdlets, or write PowerShell directly.
 
-![FlowShell Studio with activities, workflow, PowerShell and output](Preview.png)
+![ShellFlow Studio with activities, workflow, PowerShell and output](Preview.png)
 
 ## Start
 
-Use 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8. In the portable package, open `build\FlowShell.exe`. To build from the repository, run the following in PowerShell from the repository root. Close any running copy of the current build first.
+Use 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8. In the portable package, open `build\ShellFlow.exe`. To build from the repository, run the following in PowerShell from the repository root. Close any running copy of the current build first.
 
 ```powershell
 .\Build.ps1
-.\build\FlowShell.exe
+.\build\ShellFlow.exe
 ```
 
 The build uses the Windows .NET Framework compiler and reads command metadata from locally installed Windows modules under the Windows PowerShell installation directory. It needs no package downloads. The executable is unsigned.
@@ -19,15 +19,19 @@ The build uses the Windows .NET Framework compiler and reads command metadata fr
 
 Open `examples\SupplyReport.ps1` after building, or use the portable package. Press **F5** and leave the defaults for Chrome, or enter Edge for Engine. The workflow extracts the table in [catalog.html](examples/catalog.html) in a temporary headless browser. [PriceRows.ps1](examples/PriceRows.ps1) calculates line totals with an optional discount (for example, 0.1 means 10%). The workflow saves a uniquely named workbook next to the script. With the defaults the three totals are 75, 38 and 64.
 
-The build creates this standalone example from [SupplyReport.steps.txt](examples/SupplyReport.steps.txt) if the script is missing. Save any edits under a separate name before regenerating the example. Keep both scripts and the HTML file together.
+The build creates this standalone example from [SupplyReport.steps.txt](examples/SupplyReport.steps.txt) if the script is missing. It also refreshes an unchanged copy from the previous release. Keep both scripts and the HTML file together.
+
+## Upgrading
+
+Open your existing workflows directly in ShellFlow Studio. The editor recognizes the previous release's embedded helpers and uses the new name when you save. Your own script text is preserved. On first launch, ShellFlow copies existing module selections into `%LOCALAPPDATA%\ShellFlow` if no new catalog exists. The original catalog stays in place.
 
 ## First workflow
 
 1. Click **Example** to load the name-cleaning workflow. Press **F5** and enter `Asha, Jo, Asha, Alex` for Names. Leave Separator blank to use its default. The output should contain Alex, Asha and Jo.
 2. Click a workflow card to edit it, or drag an action from the left to insert it. The arrow on a card that assigns a variable inserts a **Write output** step for that variable. Use the other icons to duplicate or remove the step.
-3. Use **Inputs** to add a parameter. Choose the type, optional default, and whether a value is required. FlowShell generates a native `param(...)` block. The run dialog accepts one value per line for arrays. Changes made in this dialog apply only to that run.
+3. Use **Inputs** to add a parameter. Choose the type, optional default, and whether a value is required. ShellFlow generates a native `param(...)` block. The run dialog accepts one value per line for arrays. Changes made in this dialog apply only to that run.
 4. Edit the PowerShell pane and press **Ctrl+Enter** to refresh the workflow. Click **Save .ps1** to choose a destination. **Copy** in the PowerShell pane includes any desktop helper functions.
-5. Open the saved script in another editor or call it directly from PowerShell. No FlowShell process is needed to run it.
+5. Open the saved script in another editor or call it directly from PowerShell. No ShellFlow process is needed to run it.
 
 ## Inputs and output
 
@@ -52,7 +56,7 @@ Press **Shift+F5** for the pipeline input box. Each line becomes one input strin
 
 ## Installed modules
 
-Open **Manage modules** to search the modules visible to Windows PowerShell 5.1. Hover over an entry for its path. The list shows the first available version per module name. Select only modules you trust. **Apply selection** imports the selected modules in a separate process, which can run their startup code. Studio caches command metadata and selections under `%LOCALAPPDATA%\FlowShell`. It does not install modules.
+Open **Manage modules** to search the modules visible to Windows PowerShell 5.1. Hover over an entry for its path. The list shows the first available version per module name. Select only modules you trust. **Apply selection** imports the selected modules in a separate process, which can run their startup code. Studio caches command metadata and selections under `%LOCALAPPDATA%\ShellFlow`. It does not install modules.
 
 Open **Commands** to search by module, cmdlet, function or parameter. Added commands use module-qualified names so different modules can offer the same command. Studio supports conventional verb-noun commands with named parameters and static parameter sets. Use a code card for aliases, dynamic parameters or complex pipelines. The script needs the module installed wherever it runs. After installing or updating modules, click **Refresh**, check the selection and apply again. Deselect modules to remove their extra cards. Existing scripts retain their PowerShell.
 
@@ -78,13 +82,13 @@ Start the target app. Drag **Get text**, **Select list item** or another desktop
 ### Record a sequence
 
 1. Click **Record** and hover over a different application window. Press **F8 once** when the window is highlighted. Wait for the recorder toolbar.
-2. Interact normally with the selected window. FlowShell collects UI Automation events for supported clicks, text changes, list selections and checkbox changes. Consecutive edits in a single field become one **Set text** step. To add an explicit read, hover over supported text or a grid and press **F8** while recording.
+2. Interact normally with the selected window. ShellFlow collects UI Automation events for supported clicks, text changes, list selections and checkbox changes. Consecutive edits in a single field become one **Set text** step. To add an explicit read, hover over supported text or a grid and press **F8** while recording.
 3. Use **Pause** or turn off **Capture text** before entering private data. The recorder does not collect raw keystrokes. It skips password controls identified by Windows. Ordinary field values can contain sensitive information and will appear in the script. Apps can also emit events for changes made by their own code.
 4. Click **Stop** or press **F9**. Uncheck unwanted actions and edit text values before choosing **Add to workflow**. Cancelling discards the recording. One Undo removes the whole batch. Replay begins only when you run the workflow.
 
 Recording is scoped to one window. Separate popups, dynamic titles, controls without stable selectors and apps that do not expose Windows UI Automation events may require manual steps. Use **Pick element** for individual corrections. The toolbar shows the hotkeys that are available.
 
-Desktop actions use Windows UI Automation. They require an interactive desktop, an open window with the specified title and one accessible match by automation ID or name. Select list items by their accessible text. Custom-drawn, virtualized and web controls may lack the required patterns. Password fields are excluded from text capture. The script includes UI helpers only when needed. Original FlowShell v1 files with their original runtime can be imported. Re-pick any steps that targeted the retired sample window.
+Desktop actions use Windows UI Automation. They require an interactive desktop, an open window with the specified title and one accessible match by automation ID or name. Select list items by their accessible text. Custom-drawn, virtualized and web controls may lack the required patterns. Password fields are excluded from text capture. The script includes UI helpers only when needed. Legacy v1 workflows with their original runtime can be imported. Re-pick any steps that targeted the retired sample window.
 
 ## Excel, file waits and dialogs
 

@@ -10,7 +10,10 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace FlowShell {
+[assembly: System.Reflection.AssemblyTitle(ShellFlow.Workflow.Title)]
+[assembly: System.Reflection.AssemblyProduct(ShellFlow.Workflow.Product)]
+
+namespace ShellFlow {
     partial class Studio {
         Window ui;
         TextBox code, output;
@@ -38,10 +41,12 @@ namespace FlowShell {
             try {
                 if(args.Length==1 && args[0]=="--build-example") {
                     var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\examples\SupplyReport");
-                    if(!File.Exists(path+".ps1")) File.WriteAllText(path+".ps1",Workflow.Wrap(File.ReadAllText(path+".steps.txt").TrimEnd()),new System.Text.UTF8Encoding(true));
+                    string sample=Workflow.Wrap(File.ReadAllText(path+".steps.txt").TrimEnd());
+                    if(!File.Exists(path+".ps1") || File.ReadAllText(path+".ps1")==sample.Replace(Workflow.Product,Workflow.LegacyProduct))
+                        File.WriteAllText(path+".ps1",sample,new System.Text.UTF8Encoding(true));
                     return 0;
                 }
-                if(test) ModuleCatalog.DirectoryPath=Path.GetFullPath(Path.Combine(args[1],"modules-cache"));
+                if(test) ModuleCatalog.DataRoot=Path.GetFullPath(Path.Combine(args[1],"modules-cache"));
                 var app = new Application();
                 var editor = new Studio(test);
                 if (test) editor.Test(args[1]);
@@ -54,7 +59,7 @@ namespace FlowShell {
             } catch(Exception ex) {
                 if(args.Length==1 && args[0]=="--build-example") return 1;
                 if (test) File.WriteAllText(Path.Combine(args[1], "failure.txt"), ex.ToString());
-                else MessageBox.Show(ex.ToString(), "FlowShell");
+                else MessageBox.Show(ex.ToString(), Workflow.Title);
                 return 1;
             }
         }

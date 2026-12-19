@@ -1,4 +1,4 @@
-#region FlowShell interactive dialogs
+#region ShellFlow interactive dialogs
 function Show-FlowDialog {
     param([string]$Mode, [string]$Title, [string]$Text, [string]$Initial)
     Add-Type -AssemblyName System.Windows.Forms, Microsoft.VisualBasic

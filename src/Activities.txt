@@ -35,7 +35,7 @@ WindowMax^Maximize window^Set-FlowWindow -Title ~0 -Action Maximized^sExact titl
 WindowMin^Minimize window^Set-FlowWindow -Title ~0 -Action Minimized^sExact title
 WindowNormal^Restore window^Set-FlowWindow -Title ~0 -Action Normal^sExact title
 @Dialogs^E8BD^#7352A8^#F2EAFD
-Popup^Show message^Show-FlowDialog -Mode Message -Title ~0 -Text ~1^sTitle=FlowShell^sMessage
+Popup^Show message^Show-FlowDialog -Mode Message -Title ~0 -Text ~1^sTitle=ShellFlow^sMessage
 YesNo^Ask yes or no^$~0 = Show-FlowDialog -Mode Confirm -Title ~1 -Text ~2^vStore in=confirmed^sTitle=Confirm^sQuestion=Continue?
 Prompt^Ask for text^$~0 = Show-FlowDialog -Mode Text -Title ~1 -Text ~2 -Initial ~3^vStore in=answer^sTitle=Input^sPrompt=Enter a value^sDefault
 ChooseFile^Choose file^$~0 = Show-FlowDialog -Mode Open -Title ~1 -Text ~2^vStore in=path^sTitle=Choose file^sFile pattern=*.*

@@ -9,13 +9,24 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace FlowShell {
+namespace ShellFlow {
     static class ModuleCatalog {
-        public static string DirectoryPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FlowShell");
+        public static string DataRoot=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        static string DirectoryPath {get{return Path.Combine(DataRoot,Workflow.Product);}}
         static string FileName {get{return Path.Combine(DirectoryPath,"catalog.txt");}}
         public static string Cache {
             get {
-                try {return File.Exists(FileName)?File.ReadAllText(FileName):"";}
+                try {
+                    if(File.Exists(FileName)) return File.ReadAllText(FileName);
+                    string previous=Path.Combine(DataRoot,Workflow.LegacyProduct,"catalog.txt");
+                    if(!File.Exists(previous)) return "";
+                    string text=File.ReadAllText(previous);
+                    try {
+                        Directory.CreateDirectory(DirectoryPath);
+                        File.Copy(previous,FileName,false);
+                    } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                    return text;
+                }
                 catch(IOException) {return "";}
                 catch(UnauthorizedAccessException) {return "";}
             }
@@ -33,7 +44,7 @@ namespace FlowShell {
         }
         public static async Task<string> Discover(string[] paths=null,string testRoot=null) {
             if(paths!=null && paths.Length==0) return "";
-            var prefix=Path.Combine(Path.GetTempPath(),"FlowShell-catalog-"+Guid.NewGuid().ToString("N"));
+            var prefix=Path.Combine(Path.GetTempPath(),"ShellFlow-catalog-"+Guid.NewGuid().ToString("N"));
             string script=prefix+".ps1",selection=prefix+".txt",data=prefix+".out";
             try {
                 File.WriteAllText(script,Workflow.Resource("Discover.ps1"),new UTF8Encoding(true));
@@ -42,12 +53,12 @@ namespace FlowShell {
                     Arguments="-NoProfile -NonInteractive -File \""+script+"\"",
                     CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true,RedirectStandardOutput=true
                 };
-                info.EnvironmentVariables["FLOWSHELL_CATALOG"]=data;
-                info.EnvironmentVariables.Remove("FLOWSHELL_SELECTION");
+                info.EnvironmentVariables["SHELLFLOW_CATALOG"]=data;
+                info.EnvironmentVariables.Remove("SHELLFLOW_SELECTION");
                 if(testRoot!=null) info.EnvironmentVariables["PSModulePath"]=testRoot+";"+Environment.GetEnvironmentVariable("PSModulePath");
                 if(paths!=null) {
                     File.WriteAllLines(selection,paths,new UTF8Encoding(true));
-                    info.EnvironmentVariables["FLOWSHELL_SELECTION"]=selection;
+                    info.EnvironmentVariables["SHELLFLOW_SELECTION"]=selection;
                 }
                 using(var child=Process.Start(info)) {
                     var errors=child.StandardError.ReadToEndAsync();

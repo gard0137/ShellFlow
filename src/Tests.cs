@@ -9,9 +9,27 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Threading.Tasks;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         static void Check(bool ok,string reason) { if(!ok) throw new Exception(reason); }
+        void CheckUpgrade(string dir) {
+            Check(ui.Title==Workflow.Title && typeof(Studio).Assembly.GetName().Name==Workflow.Product,"Studio branding");
+            string original="Write-Output '"+Workflow.LegacyProduct+"'\n"+new Step("WebClose").Source;
+            string previous=Workflow.Wrap(original).Replace(Workflow.Product,Workflow.LegacyProduct);
+            Check(Workflow.Unwrap(previous)==original,"Preserve user text while importing older browser scripts");
+            string root=ModuleCatalog.DataRoot;
+            try {
+                ModuleCatalog.DataRoot=Path.GetFullPath(Path.Combine(dir,"upgrade-"+Guid.NewGuid().ToString("N")));
+                string folder=Path.Combine(ModuleCatalog.DataRoot,Workflow.LegacyProduct);
+                Directory.CreateDirectory(folder);
+                string oldCatalog=Path.Combine(folder,"catalog.txt");
+                File.WriteAllText(oldCatalog,"# SampleModule\n");
+                Check(ModuleCatalog.Selection.Single()=="SampleModule" &&
+                    File.Exists(Path.Combine(ModuleCatalog.DataRoot,Workflow.Product,"catalog.txt")),"Import earlier module selections");
+                ModuleCatalog.Save(new string[0],"");
+                Check(ModuleCatalog.Selection.Length==0 && File.ReadAllText(oldCatalog)=="# SampleModule\n","Respect new catalog and preserve earlier selections");
+            } finally {ModuleCatalog.DataRoot=root;}
+        }
         void Capture(string path) {
             ui.UpdateLayout();
             var surface=(FrameworkElement)ui.Content;
@@ -34,6 +52,8 @@ namespace FlowShell {
                 try {
 
                     await Task.Delay(200);
+                    CheckUpgrade(dir);
+                    log("ShellFlow identity, earlier workflow import and module catalog upgrade passed");
                     foreach(var a in Library.All) {
                         var step=new Step(a.Kind);
                         for(int i=0;i<step.Values.Length;i++) if(step.Values[i]=="") step.Values[i]="Sample";
@@ -41,7 +61,10 @@ namespace FlowShell {
                         var test=Workflow.Parse(step.Source);
                         Check(test.Steps.Count==1 && test.Steps[0].Kind==step.Kind && test.Compose()==step.Source,
                             "Round trip "+step.Kind+" became "+test.Steps.First().Kind+"  "+step.Source);
-                        Check(Workflow.Unwrap(Workflow.Wrap(step.Source))==step.Source,"Helper embedding "+step.Kind);
+                        string wrapped=Workflow.Wrap(step.Source);
+                        Check(Workflow.Unwrap(wrapped)==step.Source && !wrapped.Contains(Workflow.LegacyProduct),"Helper embedding "+step.Kind);
+                        string previous=wrapped.Replace(Workflow.Product,Workflow.LegacyProduct);
+                        Check(Workflow.Unwrap(previous)==step.Source.Replace(Workflow.Product,Workflow.LegacyProduct),"Earlier activity import "+step.Kind);
                     }
                     log("Parsed and round-tripped "+Library.All.Count+" activities");
                     foreach(var a in Library.Cmdlets) {
@@ -137,7 +160,7 @@ namespace FlowShell {
                     Capture(Path.Combine(dir,"branches.png"));
                     log("Nested visual blocks, moving between branches and reopening passed");
                     await TestIntegrations(dir,log);
-                    string title=Environment.GetEnvironmentVariable("FLOWSHELL_TEST_TARGET");
+                    string title=Environment.GetEnvironmentVariable("SHELLFLOW_TEST_TARGET");
                     if(!string.IsNullOrEmpty(title)) {
                         var targets=await Task.Run(delegate {
                             var w=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.NameProperty,title));
@@ -185,7 +208,7 @@ namespace FlowShell {
         }
 
         async Task TestDialog(Action<string> log) {
-            string title="FlowShell confirmation "+Guid.NewGuid().ToString("N");
+            string title="ShellFlow confirmation "+Guid.NewGuid().ToString("N");
             Load(new Step("YesNo","answer",title,"Temporary dialog test").Source+"\nWrite-Output -InputObject $answer",null,"Dialog.ps1");
             var execution=Run(new Arguments());
             bool clicked=false;

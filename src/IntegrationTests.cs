@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 
-namespace FlowShell {
+namespace ShellFlow {
     partial class Studio {
         async Task TestIntegrations(string dir,Action<string> log) {
             string samples=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\examples"));
@@ -141,10 +141,10 @@ Test-Path -LiteralPath $profilePath",parent,"Browser.ps1");
             log("Browser form controls, download, selector reads, tabs and profile cleanup passed");
             File.WriteAllText(Path.Combine(dir,"pick.html"),File.ReadAllText(page)+
                 "<script>setInterval(()=>document.querySelector('td').dispatchEvent(new MouseEvent('click',{shiftKey:true,bubbles:true})),250)</script>");
-            Load("$env:FLOWSHELL_PICK_URL = 'pick.html'\n$env:FLOWSHELL_PICK_ENGINE = "+Step.Literal(engines[0])+"\n"+
-                "$env:FLOWSHELL_PICK_RESULT = Join-Path $PSScriptRoot 'pick.txt'\n$env:FLOWSHELL_PICK_TABLE = '1'\n"+
+            Load("$env:SHELLFLOW_PICK_URL = 'pick.html'\n$env:SHELLFLOW_PICK_ENGINE = "+Step.Literal(engines[0])+"\n"+
+                "$env:SHELLFLOW_PICK_RESULT = Join-Path $PSScriptRoot 'pick.txt'\n$env:SHELLFLOW_PICK_TABLE = '1'\n"+
                 Workflow.Resource("PickWeb.ps1").Replace("-Mode Visible","-Mode Headless").Replace("} 120","} 8")+
-                "\nGet-Content -LiteralPath $env:FLOWSHELL_PICK_RESULT",parent,"Picker.ps1");
+                "\nGet-Content -LiteralPath $env:SHELLFLOW_PICK_RESULT",parent,"Picker.ps1");
             Check(await Run(new Arguments()) && output.Text.Trim()=="#supplies","CSS picker: "+output.Text);
             log("Browser picker selected the parent table from a cell");
         }

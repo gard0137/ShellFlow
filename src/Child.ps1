@@ -1,4 +1,4 @@
-#region FlowShell child workflows
+#region ShellFlow child workflows
 function Invoke-FlowChild {
     [CmdletBinding()]
     param([string]$Path, [hashtable]$Arguments = @{}, [object]$Pipeline)

@@ -7,9 +7,12 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace FlowShell {
+namespace ShellFlow {
     class Workflow {
-        public const string Title="FlowShell Studio";
+        public const string Product="ShellFlow";
+        public const string Title=Product+" Studio";
+        // Only used to recognize earlier script formats and the previous catalog location.
+        internal const string LegacyProduct="FlowShell";
         public static string Normalize(string s) {return s.Replace("\r\n","\n").Replace('\r','\n');}
         public static string Resource(string name) {
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))
@@ -19,6 +22,7 @@ namespace FlowShell {
         static readonly string[] Helpers={"Runtime.ps1","Windows.ps1","Dialogs.ps1","Workbook.ps1","Files.ps1",
             "Excel.ps1","Browser.ps1","Child.ps1"};
         static readonly string[] Modules=Helpers.Select(s=>Resource(s).TrimEnd()+"\n").ToArray();
+        static readonly string[] LegacyModules=Modules.Select(s=>s.Replace(Product,LegacyProduct)).ToArray();
         public string Header="", Original;
         public List<Step> Steps=new List<Step>();
         public ParamBlockAst Parameters;
@@ -58,8 +62,8 @@ namespace FlowShell {
             return doc;
         }
         // Plain scripts stay plain. A desktop script carries its UI Automation functions after param().
-        const string BrowserStart="# FlowShell browser lifetime\ntry {\n";
-        const string BrowserEnd="\n} finally { foreach ($flowSession in @($script:FlowSessions)) { Stop-FlowBrowser $flowSession } }\n# End FlowShell browser lifetime";
+        const string BrowserStart="# ShellFlow browser lifetime\ntry {\n";
+        const string BrowserEnd="\n} finally { foreach ($flowSession in @($script:FlowSessions)) { Stop-FlowBrowser $flowSession } }\n# End ShellFlow browser lifetime";
         public static string Wrap(string body) {
             body=Normalize(body);
             var tree=Syntax(body);
@@ -71,7 +75,8 @@ namespace FlowShell {
             bool[] need={element || calls(@"^(Set|Get|Read|Invoke|Select|Wait|Show|Test|Find)-Ui[A-Za-z]+$"),
                 element || calls("-FlowWindow$"),calls("-FlowDialog$"),excel || calls("-FlowWorkbook$"),calls("-FlowFile$"),
                 excel,calls("-FlowBrowser$|^Connect-FlowTab$"),calls("-FlowChild$")};
-            var modules=Modules.Where((text,i)=>need[i] && !body.Contains(text.Split('\n')[0])).ToList();
+            var modules=Modules.Where((text,i)=>need[i] && !body.Contains(text.Split('\n')[0])
+                && !body.Contains(LegacyModules[i].Split('\n')[0])).ToList();
             if(modules.Count>0) {
                 int pos=tree.ParamBlock!=null?tree.ParamBlock.Extent.EndOffset:
                     tree.EndBlock!=null && tree.EndBlock.Statements.Count>0 ? tree.EndBlock.Statements[0].Extent.StartOffset : 0;
@@ -88,8 +93,8 @@ namespace FlowShell {
         }
         public static string Unwrap(string file) {
             string body=Normalize(file);
-            const string v1="#requires -Version 5.1\n# FlowShell workflow v1\nfunction Invoke-Workflow {\n";
-            const string end="\n}\n\n#region FlowShell runtime v1";
+            const string v1="#requires -Version 5.1\n# "+LegacyProduct+" workflow v1\nfunction Invoke-Workflow {\n";
+            const string end="\n}\n\n#region "+LegacyProduct+" runtime v1";
             int k=body.LastIndexOf(end,StringComparison.Ordinal);
             if(body.StartsWith(v1,StringComparison.Ordinal) && k>=v1.Length) {
                 using(var hash=System.Security.Cryptography.SHA256.Create()) {
@@ -99,10 +104,16 @@ namespace FlowShell {
                 }
                 throw new Exception("This legacy file has a modified runtime. Copy the actions into a new workflow to preserve your original file.");
             }
-            int guard=body.IndexOf(BrowserStart,StringComparison.Ordinal);
-            if(guard>=0 && body.TrimEnd().EndsWith(BrowserEnd,StringComparison.Ordinal) && body.Contains(Modules[6]))
-                body=body.Remove(body.LastIndexOf(BrowserEnd,StringComparison.Ordinal),BrowserEnd.Length).Remove(guard,BrowserStart.Length);
-            foreach(var helper in Modules.Reverse()) {
+            // Match only exact generated helpers. User code and literal strings keep their spelling.
+            if(body.Contains("#region "+LegacyProduct+" "))
+                body=StripHelpers(body,LegacyModules,BrowserStart.Replace(Product,LegacyProduct),BrowserEnd.Replace(Product,LegacyProduct));
+            return StripHelpers(body,Modules,BrowserStart,BrowserEnd);
+        }
+        static string StripHelpers(string body,string[] helpers,string start,string end) {
+            int guard=body.IndexOf(start,StringComparison.Ordinal);
+            if(guard>=0 && body.TrimEnd().EndsWith(end,StringComparison.Ordinal) && body.Contains(helpers[6]))
+                body=body.Remove(body.LastIndexOf(end,StringComparison.Ordinal),end.Length).Remove(guard,start.Length);
+            foreach(var helper in helpers.Reverse()) {
                 int index=body.IndexOf(helper,StringComparison.Ordinal);
                 if(index<0) continue;
                 int gap=index>0 && body[index-1]=='\n'?1:0;

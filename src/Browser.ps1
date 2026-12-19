@@ -1,4 +1,4 @@
-#region FlowShell browser
+#region ShellFlow browser
 $script:FlowSessions = [Collections.ArrayList]::new()
 
 function Send-FlowProtocol {
@@ -69,7 +69,7 @@ function Stop-FlowBrowser {
     }
     $root = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
     $dir = [IO.Path]::GetFullPath($Browser.Profile)
-    if ([IO.Path]::GetDirectoryName($dir) -eq $root -and [IO.Path]::GetFileName($dir) -match '^FlowShell-web-[a-f0-9]{32}$') {
+    if ([IO.Path]::GetDirectoryName($dir) -eq $root -and [IO.Path]::GetFileName($dir) -match '^ShellFlow-web-[a-f0-9]{32}$') {
         for ($i=0;$i -lt 10;$i++) {
             try { if ([IO.Directory]::Exists($dir)) { [IO.Directory]::Delete($dir,$true) }; return }
             catch { Start-Sleep -Milliseconds 150 }
@@ -85,7 +85,7 @@ function Start-FlowBrowser {
     $exe = @($env:ProgramFiles,[Environment]::GetFolderPath('ProgramFilesX86'),$env:LOCALAPPDATA) |
         ForEach-Object { Join-Path $_ $app } | Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
     if (!$exe) { throw "$Engine was not found. Choose Chrome or Edge in Open browser." }
-    $dir = Join-Path ([IO.Path]::GetTempPath()) ('FlowShell-web-'+[guid]::NewGuid().ToString('N'))
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ('ShellFlow-web-'+[guid]::NewGuid().ToString('N'))
     $session = [pscustomobject]@{ Profile=$dir; Process=$null; Socket=$null; Port=0; Sequence=0 }
     [void]$script:FlowSessions.Add($session)
     try {

@@ -1,4 +1,4 @@
-#region FlowShell window actions
+#region ShellFlow window actions
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 function Find-FlowWindow {
     param([string]$Title)
