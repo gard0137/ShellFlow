@@ -1,8 +1,23 @@
-﻿# ShellFlow Studio
+﻿# ShellFlow Studio — Visual PowerShell Script Creator for Windows
 
-Build, edit and run PowerShell automations on Windows. The workflow is a single readable `.ps1` file. Use a visual card for common operations, open the command browser for native cmdlets, or write PowerShell directly.
+ShellFlow Studio is a **drag-and-drop PowerShell script builder** for Windows PowerShell 5.1. Choose from 200 actions, configure cmdlets in a form, or record steps in a Windows app. See the generated PowerShell code beside your workflow as you build it.
 
-![ShellFlow Studio with activities, workflow, PowerShell and output](Preview.png)
+The workflow itself is a readable `.ps1` file. Edit the code directly, switch back to the visual editor, and run the saved script from PowerShell without opening ShellFlow.
+
+[Get started](#start) · [Create your first PowerShell script](#create-your-first-powershell-script) · [Try the browser-to-Excel example](#try-the-supply-report)
+
+![ShellFlow's visual PowerShell editor showing a workflow that extracts an HTML table and creates an Excel report, alongside the generated script and output](Preview.png)
+
+## What can you automate with PowerShell?
+
+| Task | How to build it in ShellFlow |
+| --- | --- |
+| [Windows desktop automation](#desktop-automation) | Use the desktop recorder for robotic process automation (RPA). Record clicks, text entry and list selections, then edit and replay the steps. |
+| [Browser automation and web scraping](#browser-automation) | Pick elements in Chrome or Edge, fill in forms, extract HTML tables and download files. |
+| [Excel automation without Excel installed](#excel-file-waits-and-dialogs) | Create an `.xlsx` report, append rows, add formulas and format worksheets. |
+| [File and folder reporting](examples/File%20report.ps1) | Start with the file report example, which lists and sorts files using `Get-ChildItem` and `Sort-Object`. Add **Export CSV** to save the results. |
+| [REST API automation](#activity-library) | Send a request with `Invoke-RestMethod`, read JSON data and pass the results to another action. |
+| [Reusable PowerShell scripts](#reusable-workflows) | Call another `.ps1` file, map parameters, pass pipeline input and capture output. |
 
 ## Start
 
@@ -25,7 +40,7 @@ The build creates this standalone example from [SupplyReport.steps.txt](examples
 
 Open your existing workflows directly in ShellFlow Studio. The editor recognizes the previous release's embedded helpers and uses the new name when you save. Your own script text is preserved. On first launch, ShellFlow copies existing module selections into `%LOCALAPPDATA%\ShellFlow` if no new catalog exists. The original catalog stays in place.
 
-## First workflow
+## Create your first PowerShell script
 
 1. Click **Example** to load the name-cleaning workflow. Press **F5** and enter `Asha, Jo, Asha, Alex` for Names. Leave Separator blank to use its default. The output should contain Alex, Asha and Jo.
 2. Click a workflow card to edit it, or drag an action from the left to insert it. The arrow on a card that assigns a variable inserts a **Write output** step for that variable. Use the other icons to duplicate or remove the step.
@@ -33,7 +48,7 @@ Open your existing workflows directly in ShellFlow Studio. The editor recognizes
 4. Edit the PowerShell pane and press **Ctrl+Enter** to refresh the workflow. Click **Save .ps1** to choose a destination. **Copy** in the PowerShell pane includes any desktop helper functions.
 5. Open the saved script in another editor or call it directly from PowerShell. No ShellFlow process is needed to run it.
 
-## Inputs and output
+## PowerShell parameters and pipelines
 
 Use **Write output** or an ordinary PowerShell expression to return values. **Write message** prints to the host. **Display table** formats objects for display, so use it as a final presentation step. The Output pane shows the running process's text. Calling a saved script from PowerShell preserves pipeline objects.
 
@@ -48,13 +63,15 @@ Press **Shift+F5** for the pipeline input box. Each line becomes one input strin
 
 ## Activity library
 
+To see how the PowerShell script generator handles loops and conditions, open [Branches.ps1](examples/Branches.ps1) in the visual workflow designer. Drag a **Write output** action into either branch of the `if/else` statement inside the `foreach` loop and watch where the new line appears in the script.
+
 - **Actions** has 200 cards, including browser automation, reusable workflows, spreadsheet editing, file waits, prompts, window controls, text and date transformations, lists and dictionaries. Use **Ctrl+F** to search across names, PowerShell commands and field labels.
 - **Commands** includes 265 commands on the test machine (234 cmdlets and 31 functions). Use the module filter or search for a parameter such as `DestinationPath`. The catalog includes the management and utility modules plus selected commands from Core, Archive, Diagnostics, Host, PrintManagement, International, ScheduledTasks, Storage, CimCmdlets, PnpDevice and BitsTransfer. Availability depends on installed modules at build and run time. Some commands overlap with the action cards. Choose a parameter set before entering values. Asterisks mark required parameters. Fields offer variables, enum names and validation choices when available. Empty optional parameters are omitted.
 - In text fields, type plain text or use a variable such as `$result`. Start with `$$` for a literal dollar sign. Expression fields accept PowerShell directly. Cmdlet fields additionally accept `=expression` and `==` for a literal leading equals sign.
-- **If**, **If / else**, **For each**, **Repeat**, **While** and **Try / catch** show their child actions as nested cards. Drag into an empty branch or between its cards. Edit, duplicate, reorder, send to output or remove child actions just like top-level actions. Moving the parent carries the whole block. The card count includes children. Try [Branches.ps1](examples/Branches.ps1) for a loop with two branches. The visual editor expands up to 24 levels. More complex PowerShell such as `elseif` chains or typed catches can stay in a code card.
+- **If**, **If / else**, **For each**, **Repeat**, **While** and **Try / catch** show their child actions as nested cards. Drag into an empty branch or between its cards. Edit, duplicate, reorder, send to output or remove child actions just like top-level actions. Moving the parent carries the whole block. The card count includes children. The visual editor expands up to 24 levels. More complex PowerShell such as `elseif` chains or typed catches can stay in a code card.
 - A script can contain code outside the library. The editor recognizes supported statement forms and keeps other statements as code cards. Advanced named blocks and custom commands may stay in one card. Visual edits can normalize formatting. Keep a backup when editing existing scripts, especially signed ones.
 
-## Installed modules
+## PowerShell cmdlet browser and installed modules
 
 Open **Manage modules** to search the modules visible to Windows PowerShell 5.1. Hover over an entry for its path. The list shows the first available version per module name. Select only modules you trust. **Apply selection** imports the selected modules in a separate process, which can run their startup code. Studio caches command metadata and selections under `%LOCALAPPDATA%\ShellFlow`. It does not install modules.
 
