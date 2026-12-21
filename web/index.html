@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>ShellFlow Web</title>
+    <style>
+      /* THEME */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="logo" data-icon="SquareTerminal"></span>ShellFlow <b>WEB</b></div>
+      <div class="divider"></div>
+      <button id="file" title="File options">
+        <span data-icon="FileCode"></span><span id="name"></span><span data-icon="ChevronDown"></span>
+      </button>
+      <span id="saved"></span>
+      <div class="spacer"></div>
+      <button id="templates"><span data-icon="LayoutTemplate"></span><span>Templates</span></button>
+      <button id="open" class="outline" title="Open a PowerShell file">
+        <span data-icon="FolderOpen"></span><span>Open</span>
+      </button>
+      <button id="export" class="primary" title="Export PowerShell file (Ctrl+S)">
+        <span data-icon="Download"></span><span>Export .ps1</span>
+      </button>
+      <button id="theme"></button>
+      <input id="upload" type="file" accept=".ps1,.txt" hidden />
+    </header>
+    <nav>
+      <button data-page="library">Library</button><button data-page="workflow" class="active">Workflow</button
+      ><button data-page="right">PowerShell</button>
+    </nav>
+    <main data-page="workflow">
+      <aside class="panel" id="library">
+        <h2><span data-icon="Blocks"></span>Library</h2>
+        <div class="tabs" id="catalogTabs"></div>
+        <label class="search"
+          ><span data-icon="Search"></span
+          ><input id="query" type="search" placeholder="Search activities" aria-label="Search library" /><kbd
+            >Ctrl K</kbd
+          ></label
+        >
+        <div class="scroll" id="groups"></div>
+      </aside>
+      <section class="panel" id="workflow">
+        <div class="bar">
+          <h2><span data-icon="Workflow"></span>Workflow</h2>
+          <span id="count" class="badge"></span>
+          <div class="spacer"></div>
+          <button id="undo" title="Undo (Ctrl+Z)" data-icon="Undo2"></button>
+          <button id="redo" title="Redo (Ctrl+Y)" data-icon="Redo2"></button>
+          <div class="divider"></div>
+          <button id="inputs" title="Edit script inputs">
+            <span data-icon="SlidersHorizontal"></span>Inputs<span class="badge" id="inputCount"></span>
+          </button>
+        </div>
+        <div id="canvas" class="scroll"></div>
+      </section>
+      <div id="right">
+        <section id="script" class="panel">
+          <div class="bar">
+            <h2><span class="ps" data-icon="Terminal"></span>PowerShell</h2>
+            <div class="spacer"></div>
+            <button id="copy" title="Copy PowerShell with helpers" data-icon="Copy"></button>
+            <button id="expand" title="Expand editor" data-icon="Maximize2"></button>
+          </div>
+          <div id="code"></div>
+          <div id="editorFoot">
+            <span id="line"></span>
+            <div class="spacer"></div>
+            <button id="revert" hidden>Discard edits</button
+            ><button id="apply" class="primary" hidden>Apply to workflow</button>
+            <span id="format">UTF-8 &nbsp; • &nbsp; CRLF</span>
+          </div>
+        </section>
+        <section id="inspector" class="panel">
+          <div class="bar">
+            <button class="active" id="checks"><span data-icon="ShieldCheck"></span>Validation</button>
+            <button id="vars">
+              <span data-icon="Braces"></span>Variables<span class="badge" id="varCount"></span>
+            </button>
+          </div>
+          <div id="details" class="scroll"></div>
+        </section>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="dialogTitle">
+      <form id="form">
+        <div class="bar">
+          <h2 id="dialogTitle"></h2>
+          <div class="spacer"></div>
+          <button data-icon="X" type="button" id="close" title="Close"></button>
+        </div>
+        <div class="scroll" id="fields"></div>
+        <div id="error" role="alert"></div>
+        <footer>
+          <button type="button" id="cancel">Cancel</button
+          ><button type="submit" class="primary" id="submit"></button>
+        </footer>
+      </form>
+    </dialog>
+    <div id="menu" class="panel" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      /* BUNDLE */
+    </script>
+    <!-- LICENSES -->
+  </body>
+</html>
