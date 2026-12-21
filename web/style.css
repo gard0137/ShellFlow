@@ -988,6 +988,28 @@ footer button {
 #error:not(:empty) {
   padding: 10px 21px;
 }
+.editions a {
+  color: var(--accent);
+  font-size: 13px;
+}
+.editions strong {
+  color: var(--ink);
+}
+.editions .download {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  background: #6046df;
+  color: #fff;
+  font-weight: 600;
+  border-radius: 8px;
+  text-decoration: none;
+  margin: 6px 0 10px;
+}
+.editions .download:hover {
+  background: #5136cb;
+}
 .template {
   width: 100%;
   padding: 13px;
@@ -1095,6 +1117,7 @@ footer button {
   main[data-page='right'] > :not(#right) {
     display: none;
   }
+  #desktop span + span,
   #templates span + span,
   #open span + span {
     display: none;

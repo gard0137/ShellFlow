@@ -1,10 +1,20 @@
-﻿# ShellFlow Studio — Visual PowerShell Script Creator for Windows
+﻿# ShellFlow — Visual PowerShell Script Creator
 
-ShellFlow Studio is a **drag-and-drop PowerShell script builder** for Windows PowerShell 5.1. Choose from 200 actions, configure cmdlets in a form, or record steps in a Windows app. See the generated PowerShell code beside your workflow as you build it.
+[**Open ShellFlow Web**](https://sudokg.github.io/ShellFlow/) · [**Download ShellFlow Desktop for Windows x64**](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) · [Release notes](https://github.com/sudoKG/ShellFlow/releases/latest)
 
-The workflow itself is a readable `.ps1` file. Edit the code directly, switch back to the visual editor, and run the saved script from PowerShell without opening ShellFlow.
+ShellFlow is a **drag-and-drop PowerShell script builder**. Arrange actions, configure cmdlets and see the generated code as you work. Your workflow is a readable `.ps1` file you can edit in either version.
 
-[**Download ShellFlow for Windows x64**](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) · [Release notes](https://github.com/sudoKG/ShellFlow/releases/latest) · [Create your first PowerShell script](#create-your-first-powershell-script)
+| | [ShellFlow Web](https://sudokg.github.io/ShellFlow/) | [ShellFlow Desktop](#start-shellflow-desktop) |
+| --- | --- | --- |
+| Get started | Open in a browser, no setup or account | Extract the portable Windows app |
+| Build scripts | 200 activities, loops, conditions and parameters | Same visual workflow tools |
+| Browse commands | Built-in catalog of 265 commands | Built-in catalog plus installed modules |
+| Target apps and websites | Enter selectors manually | Pick live elements and record desktop actions |
+| Run a workflow | Export the script to run locally | Run in the editor and inspect output |
+
+**Try it in your browser.** [Launch ShellFlow Web](https://sudokg.github.io/ShellFlow/), choose **Templates → Branches** and drag a step into the loop. Choose **Export .ps1** to save it. You can open that file in ShellFlow Desktop to run it on Windows. [Web guide](web/README.md) · [Privacy](PRIVACY.md)
+
+**ShellFlow Desktop** is the full Windows app, called ShellFlow Studio in the current release.
 
 ![ShellFlow's visual PowerShell editor showing a workflow that extracts an HTML table and creates an Excel report, alongside the generated script and output](Preview.png)
 
@@ -19,9 +29,9 @@ The workflow itself is a readable `.ps1` file. Edit the code directly, switch ba
 | [REST API automation](#activity-library) | Send a request with `Invoke-RestMethod`, read JSON data and pass the results to another action. |
 | [Reusable PowerShell scripts](#reusable-workflows) | Call another `.ps1` file, map parameters, pass pipeline input and capture output. |
 
-## Start
+## Start ShellFlow Desktop
 
-ShellFlow runs on 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8.
+ShellFlow Desktop runs on 64-bit Windows with Windows PowerShell 5.1 and .NET Framework 4.8.
 
 1. Download the [portable ZIP with examples](https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip) and choose **Extract All** in File Explorer.
 2. Open `ShellFlow.exe` in the extracted folder. No installer or build step is required.
@@ -36,6 +46,10 @@ ShellFlow v1.0.0 is unsigned. We are preparing to apply for free code signing th
 ShellFlow is available under the [MIT License](LICENSE).
 
 ## Build from source
+
+For the browser editor, see the [ShellFlow Web build and deployment guide](web/README.md#development).
+
+### Windows desktop build
 
 Close any running copy of the current build first. Run these commands in PowerShell from the repository root.
 

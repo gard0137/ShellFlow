@@ -4,7 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>ShellFlow Web</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BUNDLE_DIGEST'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'" />
+    <meta name="description" content="Build PowerShell scripts in your browser. Drag and drop activities, edit the code and export a .ps1 file. No installation or account required." />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236046df'/%3E%3Cpath d='m8 10 6 6-6 6m8 0h8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E" />
+    <title>ShellFlow Web | Visual PowerShell Script Creator</title>
     <style>
       /* THEME */
     </style>
@@ -18,7 +22,8 @@
       </button>
       <span id="saved"></span>
       <div class="spacer"></div>
-      <button id="templates"><span data-icon="LayoutTemplate"></span><span>Templates</span></button>
+      <button id="desktop" title="Get ShellFlow Desktop for Windows"><span data-icon="Monitor"></span><span>Desktop</span></button>
+      <button id="templates" title="Workflow templates"><span data-icon="LayoutTemplate"></span><span>Templates</span></button>
       <button id="open" class="outline" title="Open a PowerShell file">
         <span data-icon="FolderOpen"></span><span>Open</span>
       </button>
@@ -103,9 +108,7 @@
     </dialog>
     <div id="menu" class="panel" hidden></div>
     <div id="toast" role="status" hidden></div>
-    <script>
-      /* BUNDLE */
-    </script>
+    <script>/* BUNDLE */</script>
     <!-- LICENSES -->
   </body>
 </html>

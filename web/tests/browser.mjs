@@ -30,6 +30,13 @@ try {
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   await page.waitForTimeout(400)
   await snap('desktop')
+  await click('#desktop')
+  const downloadLink = locate('#fields .download')
+  assert.equal(
+    await downloadLink.getAttribute('href'),
+    'https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip',
+  )
+  await click('#close')
   assert.equal(await text('#count'), '5 steps')
   await page.setViewportSize({ width: 1280, height: 720 })
   await snap('compact')

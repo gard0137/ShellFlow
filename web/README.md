@@ -1,18 +1,12 @@
-# ShellFlow Web · experimental
+# ShellFlow Web
+
+[**Open the editor in your browser**](https://sudokg.github.io/ShellFlow/) · [Get ShellFlow Desktop](https://github.com/sudoKG/ShellFlow/releases/latest) · [Privacy](../PRIVACY.md)
 
 Build a PowerShell workflow in a browser, then download a normal `.ps1` script. The web editor runs entirely on your device. It does not execute scripts or send their contents to a server.
 
 ## Try it
 
-With Node.js 22 and npm installed, run these commands from the repository root.
-
-```sh
-cd web
-npm ci
-npm run build
-```
-
-Open **dist/index.html** in Chrome or Edge. You can copy that one file to another machine, open it offline or serve it from any static host. The desktop build is independent of these steps.
+[Launch ShellFlow Web](https://sudokg.github.io/ShellFlow/) in a modern browser. No installation or account is required.
 
 - Start with **File report** or choose **Templates → Branches** to explore nested actions. The file name menu creates a blank workflow and renames the current script.
 - Search the library with **Ctrl+K**. Click an activity to append it, or drag it onto a connector or into a branch. Use **+** to insert at a specific position. Click a step to edit it, or use the three-dot menu to move, duplicate or delete it.
@@ -29,6 +23,18 @@ The web importer recognizes ShellFlow's generated patterns. Unrecognized stateme
 Local autosave keeps the current workflow and any unapplied edits in browser storage as plain text. Use the file name menu to turn off autosave and remove the stored draft before working with sensitive data. Avoid storing secrets in scripts. Browser storage can be cleared, disabled or scoped to a particular file location. Export scripts you want to keep. Undo history is session-only.
 
 ## Development
+
+With Node.js 22 and npm installed, run these commands from the repository root.
+
+```sh
+cd web
+npm ci
+npm run build
+```
+
+Open **dist/index.html** in Chrome or Edge. You can copy that one file to another machine, open it offline or serve it from any static host. The desktop build is independent of these steps.
+
+The [Pages workflow](../.github/workflows/pages.yml) rebuilds the web app on changes to its source or shared resources on `main`. It runs the workflow tests and offline Chrome checks before publishing only `web/dist` to GitHub Pages. Maintainers can also run it manually from **Actions → ShellFlow Web** on `main`. Windows binaries stay on [GitHub Releases](https://github.com/sudoKG/ShellFlow/releases).
 
 The build reads activities and integration templates from `../src`, embeds the existing runtime helpers, and uses the desktop examples as templates. `Commands.txt` is a checked-in snapshot of the desktop command metadata, with 265 commands and 669 parameter sets. To refresh it, review and copy `build/Commands.txt` from a trusted Windows desktop build, then rebuild the web editor.
 

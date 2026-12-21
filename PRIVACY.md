@@ -1,6 +1,14 @@
 # ShellFlow privacy policy
 
-Effective December 19, 2026
+Updated December 20, 2026
+
+## ShellFlow Web
+
+[ShellFlow Web](https://sudokg.github.io/ShellFlow/) loads from GitHub Pages. GitHub receives the page request under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Once loaded, the editor processes scripts in your browser. It does not upload your workflows, execute PowerShell, record desktop activity or scan installed modules.
+
+By default, autosave stores your current script and unapplied edits in plain text in this browser profile. Other pages on the same origin can share browser storage. Avoid putting secrets in scripts. Choose the file name menu → **Turn off autosave** to remove the saved draft and stop saving future edits. Clearing site data also removes preferences. Exported scripts remain in your downloads until you remove them.
+
+## ShellFlow Desktop
 
 ShellFlow Studio is a Windows desktop application. It has no ShellFlow account, analytics service, automatic update check or crash reporting service. ShellFlow does not send your workflows, recordings, inputs or output to the maintainer. The actions you choose, scripts you run and modules you import can access files, change your system and send data using your Windows permissions.
 

@@ -484,6 +484,20 @@ function replace(name, text) {
   page('workflow')
   toast('Opened ' + name + '.ps1 · Undo to restore the previous workflow')
 }
+$('#desktop').onclick = () => {
+  dialog(
+    'ShellFlow Desktop',
+    `<div class="editions">
+      <p><strong>ShellFlow Web</strong> lets you build and edit scripts in your browser. Export a .ps1 file to take your work with you.</p>
+      <p><strong>ShellFlow Desktop</strong> adds the Windows recorder, live element selection, installed PowerShell modules and local script execution. Open your exported file in the desktop app to continue.</p>
+      <a class="download" href="https://github.com/sudoKG/ShellFlow/releases/latest/download/ShellFlow-win-x64.zip" target="_blank" rel="noopener noreferrer">${icon('Download')} Download for Windows x64</a>
+      <p>Extract the ZIP and open ShellFlow.exe. The current release is unsigned.</p>
+      <a href="https://github.com/sudoKG/ShellFlow/releases/latest" target="_blank" rel="noopener noreferrer">Release notes</a>
+      · <a href="https://github.com/sudoKG/ShellFlow/tree/main/web" target="_blank" rel="noopener noreferrer">Web guide</a>
+      · <a href="https://github.com/sudoKG/ShellFlow/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+    </div>`,
+  )
+}
 $('#templates').onclick = () => {
   if (!ready()) return
   dialog(
